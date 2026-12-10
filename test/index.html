@@ -623,7 +623,7 @@ input[type=date],input[type=time]{color-scheme:light}
   <div class="body">
     <div class="bf-banner" id="r-bf-banner" style="display:none"><b>📝 後入れモード</b><br>コース・<b>プレー日</b>・天気・同伴者を入れて進むと、18ホールのスコアを一覧でまとめて入力できます。</div>
     <div class="card">
-      <div class="ctit">コース選択（福岡県）</div>
+      <div class="ctit">コース選択（登録コース）</div>
       <select id="r-course-sel" onchange="onCourseChange()">
         <option value="">-- コースを選択 --</option>
       </select>
@@ -1860,6 +1860,19 @@ const FUKUOKA = [
         {num:10,par:4,dist:344},{num:11,par:4,dist:352},{num:12,par:3,dist:155},
         {num:13,par:3,dist:135},{num:14,par:5,dist:437},{num:15,par:5,dist:424},
         {num:16,par:3,dist:97},{num:17,par:4,dist:344},{num:18,par:4,dist:306}]}
+    ]},
+  // 58. グリーンランドリゾートゴルフコース（熊本県荒尾市・オレンジコース）
+  // レギュラーティー距離。GDOコースレイアウト掲載値（OUT/IN各9H、Par36）。
+  { id:"greenland_orange", name:"グリーンランドリゾートゴルフコース（オレンジ）", area:"荒尾市（熊本県）",
+    courses:[
+      { name:"オレンジ OUT", holes:[
+        {num:1,par:4,dist:328},{num:2,par:4,dist:264},{num:3,par:3,dist:119},
+        {num:4,par:5,dist:465},{num:5,par:4,dist:308},{num:6,par:4,dist:289},
+        {num:7,par:4,dist:312},{num:8,par:5,dist:497},{num:9,par:3,dist:112}]},
+      { name:"オレンジ IN", holes:[
+        {num:10,par:4,dist:381},{num:11,par:3,dist:150},{num:12,par:5,dist:508},
+        {num:13,par:4,dist:355},{num:14,par:4,dist:345},{num:15,par:5,dist:472},
+        {num:16,par:4,dist:380},{num:17,par:3,dist:152},{num:18,par:4,dist:321}]}
     ]},
   { id:"manual", name:"手動入力（コース名を入力）", area:"その他", courses:[] }
 ];
