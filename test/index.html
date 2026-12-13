@@ -1882,7 +1882,7 @@ const FUKUOKA = [
 // ========== STATE ==========
 const KEY = 'golf3test';
 const IS_TEST = true;
-const APP_VERSION = 'v19b';
+const APP_VERSION = 'v19c';
 const TRASH_DAYS = 30;
 let D = {
   rounds: [],
@@ -2248,7 +2248,7 @@ function startRound() {
 
   const r = {
     ref: !!(course && (course.type === 'river' || course.type === 'short')),
-    course: courseName, half: halfName,
+    course: courseName, courseId: course ? course.id : '', half: halfName,   // v19c：courseId を足した（今の項目は変えない）
     date: dispDate, time: $('r-time').value,
     weather: D.selWx, players: [...(D._selectedPlayers||[])],
     holes
@@ -5431,10 +5431,23 @@ function cupFinish() {
 // v19b 2026/12/13 Claude：7の2。下地（絵・航空写真）、線が順に伸びる再生、パットの近づき、
 //   止まった所が記録にない打の扇（上葉さん「2b」）とOBの線に重なる区間、
 //   ボールの場所の答え合わせ（設計図の8。手で選んだ場所と、位置と地図から出した場所）
+// v19c 2026/12/13 Claude：7の3。層（全ショット／ティーショット分布／番手別）、ホール別メモの数字の組み込み
+//   （距離と楽天GORAアプリの円。ティーショットの基準の向きは円の向き。12/13 上葉さん「A」）、
+//   打数とオン数が合わないホールを分布と扇の長さから外す、新しいラウンドに courseId を足す
 // 座標はiPhoneの中だけで使う（画面やコピーに座標の数字は出さない）
 // =====================================================================
-var MAPV = { hi: -1, sel: -1, t: 0, N: 0, play: false, speed: 1, view: 'all', vz: 0, raf: 0, lastTs: 0, B: null, P: null, drawnP: null, th: null, under: 'illu', geo: null, cyd: null, tileErr: false };
-try { const u = JSON.parse(localStorage.getItem(KEY + '_mapui') || 'null'); if (u && ['illu', 'photo', 'none'].includes(u.under)) MAPV.under = u.under; } catch (e) {}
+var MAPV = { hi: -1, sel: -1, t: 0, N: 0, play: false, speed: 1, view: 'all', vz: 0, raf: 0, lastTs: 0, B: null, P: null, drawnP: null, th: null, under: 'illu', geo: null, cyd: null, tileErr: false,
+  layer: 'all', scope: 'round', tclub: '', cclub: '', dsel: -1 };   // v19c：層（全ショット／ティーショット分布／番手別）
+try {
+  const u = JSON.parse(localStorage.getItem(KEY + '_mapui') || 'null');
+  if (u && ['illu', 'photo', 'none'].includes(u.under)) MAPV.under = u.under;
+  if (u && ['all', 'tee', 'club'].includes(u.layer)) MAPV.layer = u.layer;
+  if (u && ['round', 'all'].includes(u.scope)) MAPV.scope = u.scope;
+  if (u && typeof u.tclub === 'string') MAPV.tclub = u.tclub;
+  if (u && typeof u.cclub === 'string') MAPV.cclub = u.cclub;
+} catch (e) {}
+// 地図のタブの表示の選び方だけをiPhoneに覚える（キー golf3test_mapui。記録の golf3test とは別）
+function mvUiSave() { try { localStorage.setItem(KEY + '_mapui', JSON.stringify({ under: MAPV.under, layer: MAPV.layer, scope: MAPV.scope, tclub: MAPV.tclub, cclub: MAPV.cclub })); } catch (e) {} }
 const MV_STEP_M = 0.70;   // 1歩の長さ（上葉さん 12/13「70cmくらい」）
 const MV_W = 360, MV_H = 470, MV_PAD = 26;
 const MV_SHAPE_K = { 'スライス': 0.16, 'フェード': 0.07, 'ストレート': 0, 'ドロー': -0.07, 'フック': -0.16 };
@@ -5446,6 +5459,54 @@ const MV_TILE = 'https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.
 const MV_OVERPASS = ['https://overpass.osm.jp/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass-api.de/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
 const MV_GEO_DB = KEY + '_geo';  // コースの形（記録の KEY とは別）
 const MV_STY = { fairway: ['#a6d672', '#8fc25c'], tee: ['#a6d672', '#6e9f45'], green: ['#b9e48a', '#7fb352'], bunker: ['#ecdcb0', '#c9b27a'], water: ['#4a90d9', '#3a78b8'] };
+
+// ---- ホール別メモの数字（v19c 2026/12/13 Claude。設計図の5の(2)・7の3） ----
+// 元はNotion「コースのホール別メモ」。書くのは数字と出典だけ（画像・映像・座標・GDOの成績は入れない）。
+// d：距離（ヤード）[バック・ベント, バック・高麗, レギュラー・ベント, レギュラー・高麗]。1グリーンのコース（one）はベントの欄だけ
+// c：楽天GORAアプリの円の最初の位置 [アプリのティーからのヤード, ピンへの線からの角度（度。右が＋）]。
+//    円は狙い目ではない（12/13 上葉さん）。ティーショット分布の基準の向きに使う（12/13 上葉さん「A」）。
+//    角度は、アプリの旗のグリーン（g）への線から測った値（グリーンランドは12/13にClaudeが画面写真の位置から計算）
+const HOLE_MEMO = {
+  greenland_orange: {
+    src: '楽天GORAアプリのドローン映像の距離の表と地図（上葉さんの画面録画・画面写真）、GDO、楽天GORAのWeb', at: '2026/12/13',
+    courses: {
+      'オレンジ OUT': {
+        1: { d: [340, 345, 328, 333], c: [215, -13], g: '左' }, 2: { d: [314, 296, 264, 247], c: [169, 0], g: '左' }, 3: { d: [144, 160, 119, 135] },
+        4: { d: [477, 467, 465, 455], c: [217, 17], g: '右' }, 5: { d: [332, 332, 308, 308], c: [245, -2], g: '右' }, 6: { d: [304, 346, 289, 331], c: [252, -15], g: '右' },
+        7: { d: [323, 311, 312, 290], c: [186, 4], g: '左' }, 8: { d: [538, 528, 497, 480], c: [198, -6], g: '右' }, 9: { d: [142, 145, 112, 114] } },
+      'オレンジ IN': {
+        10: { d: [410, 395, 381, 360], c: [231, 8], g: '左' }, 11: { d: [172, 138, 150, 126] }, 12: { d: [528, 523, 508, 483], c: [204, 5], g: '左' },
+        13: { d: [377, 372, 355, 342], c: [238, -10], g: '右' }, 14: { d: [341, 362, 324, 345], c: [204, -3], g: '右' }, 15: { d: [487, 465, 472, 450], c: [205, 13], g: '手前' },
+        16: { d: [393, 383, 380, 370], c: [238, -8], g: '左' }, 17: { d: [175, 146, 152, 123] }, 18: { d: [349, 334, 321, 306], c: [242, -4], g: '右' } } } },
+  ito: {
+    src: '楽天GORAのWeb・GDO、楽天GORAアプリの地図（上葉さんの画面写真）', at: '2026/12/13', one: true,
+    courses: {
+      'OUT': {
+        1: { d: [390, 0, 374, 0], c: [240, -0.5] }, 2: { d: [399, 0, 381, 0], c: [250, 0] }, 3: { d: [533, 0, 499, 0], c: [238, -8] },
+        4: { d: [158, 0, 145, 0] }, 5: { d: [394, 0, 372, 0], c: [247, 4] }, 6: { d: [456, 0, 429, 0], c: [243, 2] },
+        7: { d: [572, 0, 538, 0], c: [238, 16] }, 8: { d: [190, 0, 176, 0] }, 9: { d: [371, 0, 342, 0], c: [241, 3] } },
+      'IN': {
+        10: { d: [515, 0, 478, 0], c: [236, 5] }, 11: { d: [418, 0, 396, 0], c: [248, -5] }, 12: { d: [353, 0, 326, 0], c: [238, -4] },
+        13: { d: [160, 0, 147, 0] }, 14: { d: [374, 0, 347, 0], c: [221, -4] }, 15: { d: [429, 0, 407, 0], c: [247, 4] },
+        16: { d: [572, 0, 549, 0], c: [227, 3] }, 17: { d: [178, 0, 163, 0] }, 18: { d: [382, 0, 347, 0], c: [233, -3] } } } }
+};
+function mvMemoFor(r, h) {
+  if (!r || !h) return null;
+  let cid = r.courseId;
+  if (!cid) { const c = FUKUOKA.find(c => c.name === r.course); cid = c ? c.id : ''; }
+  const M = HOLE_MEMO[cid]; if (!M) return null;
+  const hs = M.courses[String(h.courseLabel || '').replace(/ \(追加\)$/, '')]; if (!hs) return null;
+  const e = hs[h.origNum || h.num]; if (!e) return null;
+  return Object.assign({ cid, src: M.src, at: M.at, one: !!M.one }, e);
+}
+function mvDegTxt(x) { return Math.abs(x) < 1 ? 'ほぼ上' : Math.round(Math.abs(x)) + '°' + (x < 0 ? '左' : '右'); }
+function mvMemoTxt(m) {
+  if (!m) return '';
+  const d = m.d || [];
+  let t = m.one ? `レギュラー ${d[2]}・バック ${d[0]}` : `レギュラー ベント${d[2]}・高麗${d[3]}（バック ベント${d[0]}・高麗${d[1]}）`;
+  if (m.c) t += `／楽天GORAの円 ${m.c[0]}Y・ピンへの線より${Math.abs(m.c[1]) < 1 ? 'ほぼまっすぐ' : mvDegTxt(m.c[1])}（狙い目ではない${m.g ? '。アプリの旗は' + m.g + 'のグリーン' : ''}）`;
+  return t;
+}
 
 function mvColor(ev) {
   if (ev === 'A' || ev === 'B') return '#5aa9ff';
@@ -5467,7 +5528,7 @@ function mvClubYd(club) {
   const v = [];
   (D.rounds || []).forEach(r => {
     if (!r || r.ref) return;
-    (r.holes || []).forEach(h => mvShotsOf(h).forEach(s => {
+    (r.holes || []).forEach(h => mvHoleBad(h) ? null : mvShotsOf(h).forEach(s => {   // v19c：打数とオン数が合わないホールは外す
       if (s.club === club && s.distSrc === 'gps' && s.dist > 0 && !mvIsTrouble(s) && s.land !== 'グリーンオン') v.push(s.dist);
     }));
   });
@@ -5475,8 +5536,12 @@ function mvClubYd(club) {
   return (MAPV.cyd[club] = v.length ? v[Math.floor(v.length / 2)] : 0);
 }
 
+// 記録の打数とオン数が合わないホール（入れていない打や、OBの選び忘れがあるかもしれない）。打の並びが確かでない
+function mvHoleBad(h) { const res = (h && h.result) || {}, on = parseInt(res.on) || 0; return !!(on && on !== mvShotsOf(h).length && res.score); }
+
 // ホール1つ分の図の材料（メートルの平面。原点は位置のある最初の打）
-function mvBuild(h) {
+function mvBuild(h, rr) {
+  rr = rr || rnd();
   const shots = mvShotsOf(h);
   const first = shots.find(s => s.pos);
   if (!first) return null;
@@ -5510,12 +5575,15 @@ function mvBuild(h) {
     const m = d1 * MV_STEP_M;
     P1 = { u: C.u + dx / len * Math.min(m, len), v: C.v + dv / len * Math.min(m, len), steps: d1, m };
   }
+  // ティーショットの基準の向き（7の3）。ホール別メモの円があれば円の向き、なければティー→カップ
+  const B0 = { h, P, C, toUV, memo: mvMemoFor(rr, h) };
+  const base = mvBase(B0);
   // 線（打ごと）
   const segs = [];
   for (let k = 0; k < P.length; k++) {
     const a = P[k]; if (!a) continue;
     const s = a.s;
-    if (mvIsTrouble(s)) { segs.push({ k, a, kind: 'unknown', fan: mvFanOf(C, a, k) }); continue; }
+    if (mvIsTrouble(s)) { segs.push({ k, a, kind: 'unknown', fan: mvFanOf(C, a, k, base) }); continue; }
     let nk = -1; for (let j = k + 1; j < P.length; j++) if (P[j]) { nk = j; break; }
     if (nk >= 0) { segs.push({ k, a, b: P[nk], kind: (nk - k - 1) ? 'gap' : 'real' }); continue; }
     if (!C) continue;
@@ -5527,18 +5595,50 @@ function mvBuild(h) {
   if (on && on !== shots.length && res.score) {
     notes.push(`記録の打数（${shots.length}）とオン数（${on}）が合いません。` + (on > shots.length ? '入れていない打か、OBなどの処理が入っていない打があるかもしれません。図は記録のある打だけで描いています。' : ''));
   }
-  const B = { h, shots, P, C, P1, segs, notes, putt, res, o, ang, toUV, onBad: !!(on && on !== shots.length && res.score) };
+  const B = { h, shots, P, C, P1, segs, notes, putt, res, o, ang, toUV, onBad: !!(on && on !== shots.length && res.score), memo: B0.memo, base, _g: B0._g, _gv: B0._gv };
   mvTimeline(B);
   return B;
 }
 
+// ティーショットの基準の向き（設計図の3の(7)。12/13 上葉さん「A」：楽天GORAアプリの円の向き）
+// 「ピンへの線」は、コースの形にカップの入ったグリーンがあればその中心、なければその日のカップへの線
+// th：上が0、右回りが＋（ラジアン）。pt：円を当てはめた点（1打目の位置から）
+function mvGreenAt(gf, p) {
+  let best = null, bd = 12;
+  gf.forEach(f => {
+    if (f.k !== 'green' || !f.closed) return;
+    const d = mvPip(p, f.pts) ? 0 : mvDistPoly(p, f.pts);
+    if (d <= bd) { bd = d; best = f; }
+  });
+  if (!best) return null;
+  const n = best.pts.length - (best.pts.length > 3 ? 1 : 0);
+  let u = 0, v = 0; for (let i = 0; i < n; i++) { u += best.pts[i].u; v += best.pts[i].v; }
+  return { u: u / n, v: v / n };
+}
+function mvBase(B) {
+  const T = B.P[0], h = B.h, m = B.memo;
+  if (!T || !B.C) return null;
+  let pin = B.C, pinSrc = B.C.src === 'green' ? 'green' : 'cup';
+  const gf = mvGeoUV(B);
+  if (gf && gf.length) { const g = mvGreenAt(gf, B.C); if (g) { pin = g; pinSrc = 'osm'; } }
+  if (Math.hypot(pin.u - T.u, pin.v - T.v) < 30) return null;
+  const thPin = Math.atan2(pin.u - T.u, pin.v - T.v);
+  if ((parseInt(h.par) || 0) >= 4 && m && m.c) {
+    const th = thPin + m.c[1] * Math.PI / 180, R = m.c[0] * 0.9144;
+    return { th, pt: { u: T.u + Math.sin(th) * R, v: T.v + Math.cos(th) * R }, yd: m.c[0], deg: m.c[1], src: 'circle', pinSrc };
+  }
+  return { th: thPin, src: 'pin', pinSrc };
+}
+
 // 止まった所が記録にない打（OB・池など）：打ち出し方向の記録の幅で描く扇（12/13 上葉さん「2b」）
-function mvFanOf(C, a, k) {
+// 基準の向き：ティーショットはホール別メモの円の向き（あれば。7の3）、ほかはカップへの向き
+function mvFanOf(C, a, k, bs) {
   const s = a.s;
-  const base = C ? Math.atan2(C.u - a.u, C.v - a.v) : 0;   // 上が0、右回りが＋
+  const useC = k === 0 && bs && bs.src === 'circle';
+  const base = useC ? bs.th : (C ? Math.atan2(C.u - a.u, C.v - a.v) : 0);   // 上が0、右回りが＋
   const rg = MV_FAN[s.dir] || [-25, 25];
   const cy = mvClubYd(s.club), yd = cy || 200;
-  return { a, k, th0: base + rg[0] * Math.PI / 180, th1: base + rg[1] * Math.PI / 180, R: yd * 0.9144, yd, guess: !cy, dir: MV_FAN[s.dir] ? s.dir : '' };
+  return { a, k, th0: base + rg[0] * Math.PI / 180, th1: base + rg[1] * Math.PI / 180, R: yd * 0.9144, yd, guess: !cy, dir: MV_FAN[s.dir] ? s.dir : '', baseSrc: useC ? 'circle' : 'cup' };
 }
 function mvFanPts(fan, f) {
   const pts = [{ u: fan.a.u, v: fan.a.v }], n = 16, R = fan.R * f;
@@ -5591,6 +5691,7 @@ function mvParamsAll(B) {
   B.P.forEach(p => { if (p) all.push(p); });
   if (B.C) all.push(B.C);
   if (B.P1) all.push(B.P1);
+  if (B.base && B.base.pt) all.push(B.base.pt);
   B.segs.forEach(g => { if (g.fan) mvFanPts(g.fan, 1).forEach(p => all.push(p)); });
   let u0 = Math.min(...all.map(p => p.u)), u1 = Math.max(...all.map(p => p.u));
   let v0 = Math.min(...all.map(p => p.v)), v1 = Math.max(...all.map(p => p.v));
@@ -5626,14 +5727,23 @@ function renderMapTab() {
     el.innerHTML = `<div class="mv-empty">このラウンドには位置の記録がありません。<br><span>位置で飛距離を出す設定を入れて回ったラウンドだけ、地図が出ます。</span></div>`;
     return;
   }
-  if (MAPV.hi < 0 || MAPV.hi >= holes.length || MAPV._r !== r) { MAPV._r = r; MAPV.hi = Math.max(0, holes.findIndex(mvHasPos)); mvReset(); MAPV.cyd = null; }
-  const chips = holes.map((h, i) => `<button class="mv-chip${i === MAPV.hi ? ' on' : ''}${mvHasPos(h) ? '' : ' off'}" onclick="mvPick(${i})">${h.num}</button>`).join('');
-  el.innerHTML = `<div class="mv-chips">${chips}</div><div id="mv-body"></div>` +
-    `<details class="mv-chk" id="mv-chk"${MAPV.chkOpen ? ' open' : ''} ontoggle="MAPV.chkOpen=this.open"><summary>ボールの場所の答え合わせ（このラウンド）</summary><div id="mv-chkb"></div></details>`;
-  mvDraw();
+  if (MAPV.hi < 0 || MAPV.hi >= holes.length || MAPV._r !== r) { MAPV._r = r; MAPV.hi = Math.max(0, holes.findIndex(mvHasPos)); mvReset(); MAPV.cyd = null; MAPV.dsel = -1; }
+  const lb = (v, t) => `<button class="mv-ub${MAPV.layer === v ? ' on' : ''}" onclick="mvLayer('${v}')">${t}</button>`;
+  const lay = `<div class="mv-ctl mv-ctl2 mv-lay"><span class="mv-ul">層</span>${lb('all', '全ショット')}${lb('tee', 'ティーショット分布')}${lb('club', '番手別')}</div>`;
+  const chk = `<details class="mv-chk" id="mv-chk"${MAPV.chkOpen ? ' open' : ''} ontoggle="MAPV.chkOpen=this.open"><summary>ボールの場所の答え合わせ（このラウンド）</summary><div id="mv-chkb"></div></details>`;
+  if (MAPV.layer === 'all') {
+    const chips = holes.map((h, i) => `<button class="mv-chip${i === MAPV.hi ? ' on' : ''}${mvHasPos(h) ? '' : ' off'}" onclick="mvPick(${i})">${h.num}</button>`).join('');
+    el.innerHTML = lay + `<div class="mv-chips">${chips}</div><div id="mv-body"></div>` + chk;
+    mvDraw();
+  } else {
+    mvStop(); MAPV.B = null;
+    el.innerHTML = lay + `<div id="mv-dist"></div>` + chk;
+    mvDistRender();
+  }
   mvCheckRender();
   mvGeoLoad(r, false);
 }
+function mvLayer(v) { if (MAPV.layer === v) return; MAPV.layer = v; MAPV.dsel = -1; mvUiSave(); mvReset(); renderMapTab(); }
 function mvReset() { mvStop(); MAPV.sel = -1; MAPV.t = 1e9; MAPV.view = 'all'; MAPV.vz = 0; MAPV.th = null; }
 function mvPick(i) { MAPV.hi = i; mvReset(); renderMapTab(); }
 function mvStop() { MAPV.play = false; if (MAPV.raf) cancelAnimationFrame(MAPV.raf); MAPV.raf = 0; MAPV.lastTs = 0; }
@@ -5641,13 +5751,15 @@ function mvStop() { MAPV.play = false; if (MAPV.raf) cancelAnimationFrame(MAPV.r
 function mvDraw() {
   const body = $('mv-body'); if (!body) return;
   const r = rnd(), h = r.holes[MAPV.hi];
-  const head = `<div class="mv-head"><b>${h.num}番</b>　PAR${h.par}　${h.dist ? h.dist + 'ヤード（公式）' : ''}${h.courseLabel ? '　' + mvEsc(h.courseLabel) : ''}</div>`;
+  const memo = mvMemoFor(r, h);
+  const head = `<div class="mv-head"><b>${h.num}番</b>　PAR${h.par}　${h.dist ? h.dist + 'ヤード（公式）' : ''}${h.courseLabel ? '　' + mvEsc(h.courseLabel) : ''}</div>` +
+    (memo ? `<div class="mv-memo">ホール別メモ：${mvEsc(mvMemoTxt(memo))}</div>` : '');
   if (!mvHasPos(h)) {
     mvStop(); MAPV.B = null;
     body.innerHTML = head + `<div class="mv-empty">このホールには位置の記録がありません。</div>` + mvList(h, null);
     return;
   }
-  const B = mvBuild(h);
+  const B = mvBuild(h, r);
   MAPV.B = B; MAPV.N = B.steps.length;
   if (MAPV.t > MAPV.N) MAPV.t = MAPV.N;
   const ub = (m, t) => `<button class="mv-ub${MAPV.under === m ? ' on' : ''}" data-m="${m}" onclick="mvUnderSet('${m}')">${t}</button>`;
@@ -5658,9 +5770,10 @@ function mvDraw() {
   const fanTxt = hasFan ? B.segs.filter(g => g.fan).map(g => {
     const f = g.fan, s = g.a.s;
     return `${g.k + 1}打目（${mvEsc(s.club || '−')}・${mvEsc(s.land || '罰打')}）の扇は、打ち出し方向の記録（${f.dir || '記録なし'}）の幅で、長さは${f.guess ? '200ヤード（この番手の飛距離の記録がないため）' : 'この番手のこれまでの飛距離（' + f.yd + 'ヤード）'}。`;
-  }).join('') + '基準の向きはカップへの向きです。扇は球の通り道ではなく、飛距離や分布には入れません。' : '';
+  }).join('') + (B.segs.some(g => g.fan && g.fan.baseSrc === 'circle') ? 'ティーショットの扇の基準の向きは、楽天GORAアプリの円の向き（狙い目ではない）、ほかはカップへの向きです。' : '基準の向きはカップへの向きです。') + '扇は球の通り道ではなく、飛距離や分布には入れません。' : '';
+  const circTxt = B.base && B.base.src === 'circle' ? `黄色の点線の輪は、ホール別メモの楽天GORAアプリの円（${B.base.yd}Y・ピンへの線より${mvDegTxt(B.base.deg)}）を、この日の1打目の位置から当てはめた所です。狙い目ではありません。ティーショット分布の基準の向きに使います。` : '';
   const note = `<div class="mv-note">線は記録した位置を結んだもので、球の通り道ではありません。曲がりはドライバーの球筋の記録から描いています。横線はティーからのヤード（50ごと）。` +
-    (B.P1 ? `1パット目は、歩数×${MV_STEP_M.toFixed(2)}mとして置いた推定の位置です。` : '') + fanTxt + `<span id="mv-obnote"></span></div>`;
+    (B.P1 ? `1パット目は、歩数×${MV_STEP_M.toFixed(2)}mとして置いた推定の位置です。` : '') + fanTxt + circTxt + `<span id="mv-obnote"></span></div>`;
   const warn = B.notes.length ? `<div class="mv-warn">${B.notes.map(mvEsc).join('<br>')}</div>` : '';
   body.innerHTML = head + `<div class="mv-stage"><canvas id="mv-cv" width="${MV_W}" height="${MV_H}"></canvas><div id="mv-svgw"></div></div>` + ctl +
     `<div class="mv-attr" id="mv-attr"></div><div class="mv-gst" id="mv-gst"></div>` + legend + warn + mvList(h, B) + note;
@@ -5754,6 +5867,14 @@ function mvSvg() {
     }
   }
   if (B.C) svg += `<line x1="${F.X(0).toFixed(1)}" y1="${F.Y(0).toFixed(1)}" x2="${F.X(B.C.u).toFixed(1)}" y2="${F.Y(B.C.v).toFixed(1)}" stroke="rgba(255,255,255,.22)" stroke-width="1" stroke-dasharray="2 5"/>`;
+  // ホール別メモの円（狙い目ではない。ティーショット分布の基準の向き。7の3）
+  let circLab = null;
+  if (B.base && B.base.pt && B.P[0] && MAPV.vz < 0.5 && (sel === -1 || sel === 0)) {
+    const T = B.P[0], cx0 = F.X(B.base.pt.u), cy0 = F.Y(B.base.pt.v);
+    svg += `<line x1="${F.X(T.u).toFixed(1)}" y1="${F.Y(T.v).toFixed(1)}" x2="${cx0.toFixed(1)}" y2="${cy0.toFixed(1)}" stroke="rgba(255,213,74,.45)" stroke-width="1.2" stroke-dasharray="4 4"/>`;
+    svg += `<circle cx="${cx0.toFixed(1)}" cy="${cy0.toFixed(1)}" r="8" fill="none" stroke="#ffd54a" stroke-width="1.6" stroke-dasharray="3 2.5" opacity=".9"/>`;
+    circLab = { x: cx0, y: cy0, t: '円（狙い目ではない）', k: 0 };
+  }
   const labels = [];
   let obHit = false;
   B.segs.forEach((g, i) => {
@@ -5820,6 +5941,7 @@ function mvSvg() {
     svg += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="9" fill="#fff" stroke="#123" stroke-width="1"/>`;
     svg += `<text x="${x.toFixed(1)}" y="${(y + 3.8).toFixed(1)}" text-anchor="middle" class="mv-num">${k + 1}</text>`;
   });
+  if (circLab && MAPV.t >= MAPV.N) labels.push(circLab);
   // 文字（重なるもの、図の外に出るものは出さない）
   const placed = [];
   labels.forEach(l => {
@@ -5849,7 +5971,7 @@ function mvSvg() {
 // ---- 下地（航空写真・絵） ----
 function mvUnderSet(m) {
   MAPV.under = m;
-  try { localStorage.setItem(KEY + '_mapui', JSON.stringify({ under: m })); } catch (e) {}
+  mvUiSave();
   mvCtl(); mvUnder();
 }
 function mvUnderSoon() { clearTimeout(MAPV.utm); MAPV.utm = setTimeout(mvUnder, 60); }
@@ -6087,7 +6209,9 @@ async function mvGeoLoad(r, force) {
   G.msg = '';
   MAPV.geo = G;
   mvGeoMsg();
-  if (MAPV.B) { MAPV.B._g = null; mvSvg(); }
+  // 形が届いたら描き直す（ティーショットの基準の向きにグリーンの中心を使うため、止まっているときは作り直す）
+  if (MAPV.layer === 'all' && MAPV.B) { if (MAPV.play) { MAPV.B._g = null; mvSvg(); } else mvDraw(); }
+  else if ($('mv-dist')) mvDistRender();
   mvUnderSoon(); mvCheckRender();
 }
 function mvGeoMsg() {
@@ -6203,7 +6327,7 @@ function mvCheckRows(r) {
   const rows = [], G = MAPV.geo, hasGeo = !!(G && G.feats && G.feats.length);
   (r.holes || []).forEach(h => {
     if (!mvHasPos(h)) return;
-    const B = mvBuild(h); if (!B) return;
+    const B = mvBuild(h, r); if (!B) return;
     const gf = hasGeo ? (mvGeoUV(B) || []) : [];
     B.shots.forEach((s, k) => {
       const row = { hole: h.num, k, club: s.club || '−', man: s.land || '', auto: '−', res: '', why: '', bad: B.onBad };
@@ -6252,6 +6376,204 @@ function mvCheckCopy() {
   const done = () => { const e = $('mv-ckcp'); if (e) e.textContent = '　コピーしました。Claudeに貼ってください。'; };
   const fb = () => { const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e) {} ta.remove(); };
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, fb); else fb();
+}
+
+// ---- 層：ティーショット分布・番手別の分布（設計図の3の(7)・7の3。v19c） ----
+// 実測の終わり（次の打で番手を押した位置）がある打だけを点にする。推定（扇・1パット目など）は入れない
+const MV_BAND_M = 15;   // フェアウェイの形がないときの仮の幅（基準の線から±15m）
+function mvRoundsIn(scope) {
+  const cur = rnd();
+  if (scope !== 'all') return cur ? [cur] : [];
+  return (D.rounds || []).filter(r => r && !r.ref && (r.holes || []).some(mvHasPos));   // 河川敷・ショートコース（参考記録）は入れない
+}
+function mvRot(o, th, p) { const du = p.u - o.u, dv = p.v - o.v; return { f: du * Math.sin(th) + dv * Math.cos(th), l: du * Math.cos(th) - dv * Math.sin(th) }; }
+// 基準の線に直角な線で、その距離のフェアウェイの幅を測る（形があるときだけ）
+function mvFwRun(gf, T, th, f) {
+  const fws = (gf || []).filter(g => g.k === 'fairway' && g.closed); if (!fws.length) return null;
+  const s = Math.sin(th), c = Math.cos(th), runs = []; let cur = null;
+  for (let t = -90; t <= 90; t += 1.5) {
+    const p = { u: T.u + s * f + c * t, v: T.v + c * f - s * t };
+    if (fws.some(g => mvPip(p, g.pts))) { if (!cur) { cur = { a: t, b: t }; runs.push(cur); } else cur.b = t; } else cur = null;
+  }
+  if (!runs.length) return null;
+  const hit = runs.find(q => q.a <= 0 && q.b >= 0);
+  if (hit) return hit;
+  const near = runs.map(q => ({ q, d: Math.min(Math.abs(q.a), Math.abs(q.b)) })).sort((x, y) => x.d - y.d)[0];
+  return near.d <= 45 ? near.q : null;
+}
+function mvDayTxt(r) { const m = String(r.date || '').match(/(\d+)\/(\d+)$/); return m ? `${+m[1]}/${+m[2]}` : ''; }
+function mvTeeData(scope, club) {
+  const rows = [], trouble = [], skip = { green: 0, noNext: 0, noPin: 0, bad: [] }, cur = rnd();
+  mvRoundsIn(scope).forEach(r => (r.holes || []).forEach(h => {
+    if ((parseInt(h.par) || 0) < 4 || !mvHasPos(h)) return;
+    const s0 = mvShotsOf(h)[0]; if (!s0 || (club && s0.club !== club)) return;
+    const tag = (r === cur ? '' : mvDayTxt(r) + ' ') + h.num + '番';
+    if (mvHoleBad(h)) { skip.bad.push(tag); return; }
+    if (mvIsTrouble(s0)) { trouble.push({ r, h, s: s0 }); return; }
+    const B = mvBuild(h, r); if (!B || !B.P[0]) { skip.noNext++; return; }
+    if (s0.land === 'グリーンオン') { skip.green++; return; }
+    const E = B.P[1]; if (!E) { skip.noNext++; return; }
+    if (!B.base) { skip.noPin++; return; }
+    const q = mvRot(B.P[0], B.base.th, E);
+    const run = mvFwRun(mvGeoUV(B), B.P[0], B.base.th, q.f);
+    const cls = run ? (q.l < run.a ? '左' : q.l > run.b ? '右' : '中') : (q.l < -MV_BAND_M ? '左' : q.l > MV_BAND_M ? '右' : '中');
+    rows.push({ r, h, s: s0, f: q.f, l: q.l, cls, how: run ? 'fw' : 'band', base: B.base.src, tag });
+  }));
+  return { rows, trouble, skip };
+}
+function mvClubData(scope, club) {
+  const rows = [], trouble = [], skip = { green: 0, noNext: 0, noPin: 0, bad: [] }, cur = rnd();
+  mvRoundsIn(scope).forEach(r => (r.holes || []).forEach(h => {
+    if (!mvHasPos(h) || !mvShotsOf(h).some(s => s.club === club)) return;
+    const tag = (r === cur ? '' : mvDayTxt(r) + ' ') + h.num + '番';
+    if (mvHoleBad(h)) { skip.bad.push(tag); return; }
+    const B = mvBuild(h, r); if (!B) return;
+    B.shots.forEach((s, k) => {
+      if (s.club !== club) return;
+      if (mvIsTrouble(s)) { trouble.push({ r, h, s }); return; }
+      const A = B.P[k]; if (!A) { skip.noNext++; return; }
+      if (s.land === 'グリーンオン') { skip.green++; return; }
+      const E = B.P[k + 1]; if (!E) { skip.noNext++; return; }
+      let th, src;
+      if (k === 0 && B.base && B.base.src === 'circle') { th = B.base.th; src = 'circle'; }
+      else if (B.C && Math.hypot(B.C.u - A.u, B.C.v - A.v) > 3) { th = Math.atan2(B.C.u - A.u, B.C.v - A.v); src = 'cup'; }
+      else { skip.noPin++; return; }
+      const q = mvRot(A, th, E);
+      rows.push({ r, h, s, k, f: q.f, l: q.l, base: src, rem: B.C ? Math.hypot(B.C.u - A.u, B.C.v - A.v) : 0, tag });
+    });
+  }));
+  return { rows, trouble, skip };
+}
+const mvYd = m => m / 0.9144;
+function mvLR(m) { const y = mvYd(m); return Math.abs(y) < 0.5 ? '0' : (y < 0 ? '左' : '右') + Math.round(Math.abs(y)) + 'Y'; }
+function mvStats(rows) {
+  const F = rows.map(x => mvYd(x.f)).sort((a, b) => a - b), L = rows.map(x => mvYd(x.l)), n = F.length;
+  if (!n) return null;
+  const med = n % 2 ? F[(n - 1) / 2] : (F[n / 2 - 1] + F[n / 2]) / 2, mean = L.reduce((a, b) => a + b, 0) / n;
+  const sd = n >= 3 ? Math.sqrt(L.reduce((a, b) => a + (b - mean) * (b - mean), 0) / (n - 1)) : null;
+  return { n, med, min: F[0], max: F[n - 1], mean, sd };
+}
+function mvTroubleTxt(tr) {
+  if (!tr.length) return '';
+  const c = { '左': 0, '真ん中': 0, '右': 0, '': 0 };
+  tr.forEach(x => { c[MV_FAN[x.s.dir] ? x.s.dir : '']++; });
+  const p = ['左', '真ん中', '右'].filter(k => c[k]).map(k => `${k} ${c[k]}`);
+  if (c['']) p.push(`向き不明 ${c['']}`);
+  return `OB・池 ${tr.length}（${p.join('・')}）`;
+}
+// 重ねた図：打った所（ティー）が下の真ん中、基準の向きが上。縦と横は同じ縮尺
+function mvDistSvg(rows, trouble, o) {
+  const W = MV_W, H = MV_H, ox = W / 2, oy = H - 34, top = 30, side = W / 2 - 14;
+  let need = Math.max(o.minF || 0, ...rows.map(x => x.f), 1);
+  const lmax = Math.max(0, ...rows.map(x => Math.abs(x.l)));
+  const maxF = Math.max(need * 1.1, lmax * (oy - top) / side * 1.05, 20);
+  const sc = (oy - top) / maxF, X = l => ox + l * sc, Y = f => oy - f * sc;
+  let svg = '';
+  const fy = maxF / 0.9144, step = fy > 180 ? 50 : fy > 90 ? 25 : 10;
+  for (let n = step; n * 0.9144 < maxF; n += step) {
+    const y = Y(n * 0.9144);
+    svg += `<line x1="0" x2="${W}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="rgba(255,255,255,.16)" stroke-width="1"/><text x="6" y="${(y - 3).toFixed(1)}" class="mv-yl">${n}</text>`;
+  }
+  if (o.band) {
+    const x0 = X(-MV_BAND_M), x1 = X(MV_BAND_M);
+    svg += `<rect x="${x0.toFixed(1)}" y="${top}" width="${(x1 - x0).toFixed(1)}" height="${(oy - top).toFixed(1)}" fill="rgba(255,255,255,.08)"/>`;
+    svg += `<text x="${(x1 + 4).toFixed(1)}" y="${(top + 12).toFixed(1)}" class="mv-yl">±15m（仮）</text>`;
+  }
+  svg += `<line x1="${ox}" y1="${oy}" x2="${ox}" y2="${top - 6}" stroke="rgba(255,255,255,.6)" stroke-width="1.2" stroke-dasharray="5 5"/>`;
+  svg += `<text x="${ox}" y="${top - 12}" text-anchor="middle" class="mv-yl">${mvEsc(o.upTxt)}</text>`;
+  svg += `<rect x="${ox - 7}" y="${oy - 3}" width="14" height="6" rx="2" fill="#fff"/><text x="${ox}" y="${oy + 17}" text-anchor="middle" class="mv-yl">${mvEsc(o.origin)}</text>`;
+  let out = 0;
+  const pts = rows.map((x, i) => {
+    let px = X(x.l), py = Y(x.f), clip = false;
+    if (px < 9) { px = 9; clip = true; } if (px > W - 9) { px = W - 9; clip = true; }
+    if (py < 9) { py = 9; clip = true; }
+    if (clip) out++;
+    return { x, i, px, py, clip };
+  });
+  pts.forEach(p => {
+    const on = p.i === MAPV.dsel, col = mvColor(p.x.s.eval);
+    svg += `<circle cx="${p.px.toFixed(1)}" cy="${p.py.toFixed(1)}" r="${on ? 10 : 8}" fill="${col}" stroke="${on ? '#fff' : '#123'}" stroke-width="${on ? 2.4 : 1}"${p.clip ? ' stroke-dasharray="2 2"' : ''} onclick="mvDsel(${p.i})"/>`;
+    svg += `<text x="${p.px.toFixed(1)}" y="${(p.py + 3.5).toFixed(1)}" text-anchor="middle" class="mv-num" style="font-size:${String(p.x.h.num).length > 1 ? 8.5 : 10}px" pointer-events="none">${p.x.h.num}</text>`;
+  });
+  const sp = pts.find(p => p.i === MAPV.dsel);
+  if (sp) {
+    const t = `${sp.x.tag} ${sp.x.s.club || ''} ${Math.round(mvYd(sp.x.f))}Y ${mvLR(sp.x.l)}`;
+    const w = [...t].reduce((a, ch) => a + (ch.charCodeAt(0) > 255 ? 11.2 : 6.8), 0) + 8;
+    let x = sp.px + 13, y = sp.py - 8; if (x + w > W - 4) x = sp.px - 13 - w; if (x < 4) x = 4; if (y < 2) y = 2;
+    svg += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="16" rx="4" fill="rgba(0,0,0,.6)"/><text x="${(x + 4).toFixed(1)}" y="${(y + 12).toFixed(1)}" class="mv-lab">${mvEsc(t)}</text>`;
+  }
+  if (trouble.length) svg += `<text x="${W - 6}" y="${H - 8}" text-anchor="end" class="mv-yl">${mvEsc(mvTroubleTxt(trouble))}（点にしない）</text>`;
+  return { svg: `<svg class="mv-svg" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${svg}</svg>`, out };
+}
+function mvScope(v) { MAPV.scope = v; MAPV.dsel = -1; mvUiSave(); mvDistRender(); }
+function mvTClub(c) { MAPV.tclub = c; MAPV.dsel = -1; mvUiSave(); mvDistRender(); }
+function mvCClub(c) { MAPV.cclub = c; MAPV.dsel = -1; mvUiSave(); mvDistRender(); }
+function mvDsel(i) { MAPV.dsel = MAPV.dsel === i ? -1 : i; mvDistRender(); }
+function mvDistRender() {
+  const el = $('mv-dist'); if (!el) return;
+  const tee = MAPV.layer === 'tee', all = MAPV.scope === 'all';
+  const sb = (v, t) => `<button class="mv-ub${MAPV.scope === v ? ' on' : ''}" onclick="mvScope('${v}')">${t}</button>`;
+  let h = `<div class="mv-ctl mv-ctl2 mv-scope"><span class="mv-ul">範囲</span>${sb('round', 'このラウンド')}${sb('all', '位置のある全部のラウンド')}</div>`;
+  const cc = (sel, fn, list) => `<div class="mv-chips mv-cchips">${list.map(([v, t]) => `<button class="mv-chip${sel === v ? ' on' : ''}" onclick="${fn}('${mvEsc(v)}')">${mvEsc(t)}</button>`).join('')}</div>`;
+  let Dt, clubTxt = '';
+  if (tee) {
+    const A = mvTeeData(MAPV.scope, '');
+    const clubs = [...new Set(A.rows.concat(A.trouble).map(x => x.s.club).filter(Boolean))].sort((a, b) => clubOrder(a) - clubOrder(b));
+    if (MAPV.tclub && !clubs.includes(MAPV.tclub)) MAPV.tclub = '';
+    h += cc(MAPV.tclub, 'mvTClub', [['', 'すべて']].concat(clubs.map(c => [c, c])));
+    Dt = MAPV.tclub ? mvTeeData(MAPV.scope, MAPV.tclub) : A;
+    clubTxt = MAPV.tclub || 'すべての番手';
+  } else {
+    const cnt = {};
+    mvRoundsIn(MAPV.scope).forEach(r => (r.holes || []).forEach(hh => { if (!mvHasPos(hh) || mvHoleBad(hh)) return; mvShotsOf(hh).forEach(s => { if (s.club && s.club !== 'PT') cnt[s.club] = (cnt[s.club] || 0) + 1; }); }));
+    const clubs = Object.keys(cnt).sort((a, b) => clubOrder(a) - clubOrder(b));
+    if (!clubs.length) { el.innerHTML = h + `<div class="mv-empty">位置の記録のある打がありません。</div>`; return; }
+    if (!clubs.includes(MAPV.cclub)) MAPV.cclub = clubs.includes('DR') ? 'DR' : clubs[0];
+    h += cc(MAPV.cclub, 'mvCClub', clubs.map(c => [c, `${c} ${cnt[c]}`]));
+    Dt = mvClubData(MAPV.scope, MAPV.cclub);
+    clubTxt = MAPV.cclub;
+  }
+  const rows = Dt.rows, st = mvStats(rows), sk = Dt.skip;
+  if (MAPV.dsel >= rows.length) MAPV.dsel = -1;
+  // 上の数字
+  let sum = `<div class="mv-dsum"><b>${tee ? 'ティーショット（PAR4・5）' : mvEsc(clubTxt)}</b>　点 ${rows.length}`;
+  if (tee && rows.length) { const c = k => rows.filter(x => x.cls === k).length; sum += `（左 ${c('左')}・中 ${c('中')}・右 ${c('右')}）`; }
+  if (Dt.trouble.length) sum += `　${mvEsc(mvTroubleTxt(Dt.trouble))}`;
+  if (st) sum += `<br>前へ　真ん中の値 ${Math.round(st.med)}Y（${Math.round(st.min)}〜${Math.round(st.max)}Y）<br>左右　平均 ${Math.abs(st.mean) < 0.5 ? 'まっすぐ' : (st.mean < 0 ? '左' : '右') + Math.round(Math.abs(st.mean)) + 'Y'}${st.sd != null ? `・広がり ${Math.round(st.sd)}Y（標準偏差）` : ''}`;
+  sum += '</div>';
+  const circN = rows.filter(x => x.base === 'circle').length;
+  const G = mvDistSvg(rows, Dt.trouble, tee
+    ? { band: rows.some(x => x.how === 'band') || !rows.length, upTxt: circN ? '基準の向き（円・狙い目ではない）' : '基準の向き（ティー→カップ・暫定）', origin: 'ティー', minF: 200 * 0.9144 }
+    : { band: false, upTxt: circN === rows.length && rows.length ? '基準の向き（円・狙い目ではない）' : (circN ? 'カップ（ティーショットは円の向き）' : 'カップの向き'), origin: '打った所', minF: 0 });
+  h += sum + `<div class="mv-stage mv-dstage"><div class="mv-dsvg">${G.svg}</div></div>`;
+  h += `<div class="mv-legend"><span><i style="background:#5aa9ff"></i>A・B</span><span><i style="background:#fff"></i>C</span><span><i style="background:#ff6b5e"></i>D・E</span><span><i style="background:#b8c2bb"></i>評価なし</span><span class="mv-l2">丸の中の数字はホールの番号。点を押すと数字が出ます${G.out ? `。点線の丸（${G.out}）は図の外にあるので端に寄せています` : ''}</span></div>`;
+  // 一覧
+  if (rows.length) {
+    h += `<div class="mv-dtbl"><div class="mv-dr mv-drh"><span>${all ? '日・番' : '番'}</span><span>番手</span><span>前へ</span><span>左右</span><span>${tee ? '分け' : '残り'}</span><span>基準</span></div>`;
+    rows.forEach((x, i) => {
+      h += `<div class="mv-dr${i === MAPV.dsel ? ' on' : ''}" onclick="mvDsel(${i})"><span>${mvEsc(x.tag)}</span><span>${mvEsc(x.s.club || '−')}${tee ? '' : `<small>${x.k + 1}打目</small>`}</span><span>${Math.round(mvYd(x.f))}Y</span><span>${mvLR(x.l)}</span>` +
+        `<span>${tee ? x.cls + `<small>${x.how === 'fw' ? 'FWの幅' : '±15m'}</small>` : Math.round(mvYd(x.rem)) + 'Y'}</span><span>${x.base === 'circle' ? '円' : x.base === 'cup' ? 'カップ' : 'カップ<small>暫定</small>'}</span></div>`;
+    });
+    h += '</div>';
+  } else h += `<div class="mv-empty">${tee ? 'この範囲には、止まった所が分かるティーショットがありません。' : 'この番手で、止まった所が分かる打がありません。'}</div>`;
+  // 説明
+  const ex = [];
+  if (tee) {
+    ex.push('点は、PAR4・5の1打目の後に、次の打で番手を押した位置（実測）です。');
+    ex.push('上の向き（基準）は、ホール別メモにある楽天GORAアプリの円の最初の位置への向きです（狙い目ではない。12/13 上葉さん「A」）。円のないホール（ホール別メモのないコース）は、ティー→カップの向きで「暫定」です。円の角度はアプリの旗のグリーンで測った値なので、グリーンが2つのコースで別のグリーンを使った日は、少しずれることがあります。');
+    ex.push('左・中・右は、コースの形にフェアウェイがあるときはその距離でのフェアウェイの幅で、ないときは基準の線から±15m（幅は仮）で分けています。');
+  } else {
+    ex.push('打った所→カップの向きを上にして重ねた図です。ティーショット（PAR4・5でホール別メモの円があるホール）は、円の向きを上にしています。');
+    ex.push('前へは上の向きに進んだ距離、左右は上の向きからのずれ、残りは打つ前のカップまでのまっすぐの距離です。点は次の打で番手を押した位置（実測）です。');
+  }
+  ex.push('OB・池の球は止まった所が記録にないので点にせず、数だけを出しています（左右は打ち出し方向の記録）。');
+  if (sk.green) ex.push(`グリーンに乗った打（${sk.green}）は、止まった所が記録にないので点にしていません。`);
+  if (sk.noNext) ex.push(`次の打の位置がない打（${sk.noNext}）は入れていません。`);
+  if (sk.noPin) ex.push(`カップの位置がないホールの打（${sk.noPin}）は、向きが決まらないので入れていません。`);
+  if (sk.bad.length) ex.push(`記録の打数とオン数が合わないホール（${sk.bad.join('、')}）は、打の並びが確かでないので入れていません。`);
+  if (all) ex.push('範囲は、位置の記録のある全部のラウンドです（河川敷とショートコースの参考記録は入れていません）。');
+  h += `<div class="mv-note">${ex.map(mvEsc).join('')}</div>`;
+  el.innerHTML = h;
 }
 
 function mvList(h, B) {
@@ -6336,6 +6658,22 @@ function mvList(h, B) {
 .mv-na,.mv-sk{color:var(--mt)}
 .mv-ckbad{font-size:11.5px;color:#b45309;background:rgba(245,158,11,.1);padding:5px 6px;margin:4px 0 0;border-radius:6px;line-height:1.45}
 #t-map{max-width:480px;margin:0 auto}
+/* v19c 層（ティーショット分布・番手別）とホール別メモ */
+.mv-lay{margin:0 0 10px}
+.mv-lay .mv-ub,.mv-scope .mv-ub{flex:1 1 auto;padding:0 6px}
+.mv-scope{margin:0 0 8px}
+.mv-cchips{padding:0 0 8px}
+.mv-cchips .mv-chip{padding:0 10px;font-size:14px}
+.mv-memo{font-size:12px;color:var(--mt);margin:-4px 2px 8px;line-height:1.55}
+.mv-dsum{font-size:13px;color:var(--tx);line-height:1.65;margin:0 2px 8px}
+.mv-dstage{background:#2c6a3c}
+.mv-dsvg .mv-svg circle{cursor:pointer}
+.mv-dtbl{margin:8px 0;border:.5px solid var(--bd);border-radius:12px;overflow:hidden;background:var(--surf);font-size:13px}
+.mv-dr{display:grid;grid-template-columns:1.25fr .9fr .8fr .8fr .9fr .8fr;gap:4px;padding:8px 10px;border-bottom:.5px solid var(--bd);color:var(--tx);align-items:start;font-variant-numeric:tabular-nums;line-height:1.35}
+.mv-dr:last-child{border-bottom:none}
+.mv-dr.on{background:var(--gl)}
+.mv-dr small{display:block;font-size:10.5px;color:var(--mt)}
+.mv-drh{color:var(--mt);font-size:11px;background:transparent}
 
 #gl-open{display:block;width:100%;margin:8px 0 4px;padding:12px;border-radius:12px;border:2px dashed #2e7d32;background:#f1f8e9;color:#1b5e20;font-size:15px;font-weight:600}
 #gl{position:fixed;inset:0;z-index:9999;background:#f7f7f4;color:#222;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(env(safe-area-inset-top) + 10px) 12px calc(env(safe-area-inset-bottom) + 30px);display:none;font-size:14px}
