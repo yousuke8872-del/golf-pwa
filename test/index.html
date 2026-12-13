@@ -1120,6 +1120,7 @@ input[type=date],input[type=time]{color-scheme:light}
     <div class="tab on" onclick="showTab('t-overview',this)">📊 結果</div>
     <div class="tab" onclick="showTab('t-card',this)">📋 カード</div>
     <div class="tab" onclick="showTab('t-analysis',this)">📈 分析</div>
+    <div class="tab" onclick="showTab('t-map',this)">🗺 地図</div>
     <div class="tab" onclick="showTab('t-copy',this)">📋 コピー</div>
     <div class="tab" onclick="showTab('t-ai',this)">🤖 AI</div>
   </div>
@@ -1127,6 +1128,7 @@ input[type=date],input[type=time]{color-scheme:light}
     <div id="t-overview"></div>
     <div id="t-card" style="display:none"></div>
     <div id="t-analysis" style="display:none;padding:14px"></div>
+    <div id="t-map" style="display:none;padding:12px 12px 20px"></div>
     <div id="t-copy" style="display:none;padding:14px"></div>
     <div id="t-ai" style="display:none;padding:14px"></div>
   </div>
@@ -1880,7 +1882,7 @@ const FUKUOKA = [
 // ========== STATE ==========
 const KEY = 'golf3test';
 const IS_TEST = true;
-const APP_VERSION = 'v18b';
+const APP_VERSION = 'v19b';
 const TRASH_DAYS = 30;
 let D = {
   rounds: [],
@@ -3736,13 +3738,14 @@ function saveResult() {
 }
 
 function showTab(id, el) {
-  ['t-overview','t-card','t-analysis','t-copy','t-ai'].forEach(t => $(t).style.display='none');
+  ['t-overview','t-card','t-analysis','t-map','t-copy','t-ai'].forEach(t => $(t).style.display='none');
   $(id).style.display='block';
   document.querySelectorAll('.tab').forEach(t => t.classList.remove('on'));
   el.classList.add('on');
   if(id==='t-copy') buildCopy();
   if(id==='t-card') renderScoreCard();
   if(id==='t-analysis') renderAnalysis();
+  if(id==='t-map') renderMapTab();
   if(id==='t-ai') renderAIReport();
 }
 
@@ -3761,7 +3764,7 @@ function scoreSymbol(score, par) {
 
 function renderSummary() {
   document.querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('on',i===0));
-  ['t-card','t-analysis','t-copy','t-ai'].forEach(t => $(t).style.display='none');
+  ['t-card','t-analysis','t-map','t-copy','t-ai'].forEach(t => $(t).style.display='none');
   $('t-overview').style.display='block';
   const r = rnd(); if(!r) return;
   const done = r.holes.filter(h=>h.result);
@@ -5421,8 +5424,919 @@ function cupFinish() {
   if (chip) setTimeout(() => { const b = [...document.querySelectorAll('#sel-putt .tp')].find(x => x.textContent.trim().startsWith('0')); if (b) b.click(); }, 60);
 }
 
+
+// =====================================================================
+// 段階2-1：ラウンド後の地図（ホールの図に打った位置と球の線）
+// v19a 2026/12/13 Claude：止まった図（設計図「段階2の設計図 第1版」の7の1）
+// v19b 2026/12/13 Claude：7の2。下地（絵・航空写真）、線が順に伸びる再生、パットの近づき、
+//   止まった所が記録にない打の扇（上葉さん「2b」）とOBの線に重なる区間、
+//   ボールの場所の答え合わせ（設計図の8。手で選んだ場所と、位置と地図から出した場所）
+// 座標はiPhoneの中だけで使う（画面やコピーに座標の数字は出さない）
+// =====================================================================
+var MAPV = { hi: -1, sel: -1, t: 0, N: 0, play: false, speed: 1, view: 'all', vz: 0, raf: 0, lastTs: 0, B: null, P: null, drawnP: null, th: null, under: 'illu', geo: null, cyd: null, tileErr: false };
+try { const u = JSON.parse(localStorage.getItem(KEY + '_mapui') || 'null'); if (u && ['illu', 'photo', 'none'].includes(u.under)) MAPV.under = u.under; } catch (e) {}
+const MV_STEP_M = 0.70;   // 1歩の長さ（上葉さん 12/13「70cmくらい」）
+const MV_W = 360, MV_H = 470, MV_PAD = 26;
+const MV_SHAPE_K = { 'スライス': 0.16, 'フェード': 0.07, 'ストレート': 0, 'ドロー': -0.07, 'フック': -0.16 };
+const MV_TROUBLE = ['OB', '池ポチャ', 'ペナルティ'];
+const MV_SEG_MS = 800;          // 線1本の時間（×1）
+const MV_GREEN_SPAN = 40;       // パットで近づくときの幅（m）
+const MV_FAN = { '真ん中': [-5, 5], '右': [5, 25], '左': [-25, -5] };   // 12/13 上葉さん「2b」
+const MV_TILE = 'https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg';
+const MV_OVERPASS = ['https://overpass.osm.jp/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass-api.de/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
+const MV_GEO_DB = KEY + '_geo';  // コースの形（記録の KEY とは別）
+const MV_STY = { fairway: ['#a6d672', '#8fc25c'], tee: ['#a6d672', '#6e9f45'], green: ['#b9e48a', '#7fb352'], bunker: ['#ecdcb0', '#c9b27a'], water: ['#4a90d9', '#3a78b8'] };
+
+function mvColor(ev) {
+  if (ev === 'A' || ev === 'B') return '#5aa9ff';
+  if (ev === 'C') return '#ffffff';
+  if (ev === 'D' || ev === 'E') return '#ff6b5e';
+  return '#b8c2bb';
+}
+function mvEsc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+function mvHasPos(h) { return !!(h && Array.isArray(h.shots) && h.shots.some(s => s && s.pos && isFinite(s.pos.lat))); }
+function mvShotsOf(h) { return (h.shots || []).filter(s => s && !(s.prov && s.prov.state === 'void')); }
+function mvIsTrouble(s) { return !!(s && (MV_TROUBLE.includes(s.land) || (s.penalty && s.penalty.strokes > 0))); }
+const mvClamp = (x, a, b) => Math.max(a, Math.min(b, x));
+
+// その番手のこれまでの実測の飛距離（真ん中の値）。扇の長さに使う
+function mvClubYd(club) {
+  if (!club) return 0;
+  MAPV.cyd = MAPV.cyd || {};
+  if (club in MAPV.cyd) return MAPV.cyd[club];
+  const v = [];
+  (D.rounds || []).forEach(r => {
+    if (!r || r.ref) return;
+    (r.holes || []).forEach(h => mvShotsOf(h).forEach(s => {
+      if (s.club === club && s.distSrc === 'gps' && s.dist > 0 && !mvIsTrouble(s) && s.land !== 'グリーンオン') v.push(s.dist);
+    }));
+  });
+  v.sort((a, b) => a - b);
+  return (MAPV.cyd[club] = v.length ? v[Math.floor(v.length / 2)] : 0);
+}
+
+// ホール1つ分の図の材料（メートルの平面。原点は位置のある最初の打）
+function mvBuild(h) {
+  const shots = mvShotsOf(h);
+  const first = shots.find(s => s.pos);
+  if (!first) return null;
+  const o = first.pos, R = 6371008.8, rad = Math.PI / 180, cl = Math.cos(o.lat * rad);
+  const xy = p => ({ x: (p.lng - o.lng) * rad * R * cl, y: (p.lat - o.lat) * rad * R });
+  const notes = [];
+  if (!shots[0] || !shots[0].pos) notes.push('1打目の位置がありません。位置のある最初の打から描いています。');
+  const res = h.result || {};
+  const pts = shots.map((s, i) => s.pos ? Object.assign(xy(s.pos), { i, s, acc: s.pos.acc || 0 }) : null);
+  let cup = null;
+  if (h.cup && isFinite(h.cup.lat)) cup = Object.assign(xy(h.cup), { est: h.cup.src === 'last', src: h.cup.src });
+  const lastP = [...pts].reverse().find(p => p);
+  const axisEnd = cup || lastP;
+  // 図の向き：ティー（原点）→カップを上に
+  let ang = 0;
+  if (axisEnd && Math.hypot(axisEnd.x, axisEnd.y) > 5) ang = Math.atan2(axisEnd.x, axisEnd.y);
+  else notes.push('カップの位置がないため、向きは北を上にしています。');
+  if (!cup) notes.push('カップの位置の記録がありません。');
+  const rot = p => ({ u: p.x * Math.cos(ang) - p.y * Math.sin(ang), v: p.x * Math.sin(ang) + p.y * Math.cos(ang) });
+  const toUV = p => rot(xy(p));
+  // u：右が＋（m）、v：カップ方向が＋（m）
+  const P = pts.map(p => p ? Object.assign(rot(p), { i: p.i, s: p.s, acc: p.acc }) : null);
+  const C = cup ? Object.assign(rot(cup), { est: cup.est, src: cup.src }) : null;
+  const putt = parseInt(res.putt) || 0;
+  // 1パット目の位置（歩数があるときだけ・推定）
+  let P1 = null;
+  const d1 = res.puttDetails && res.puttDetails[0] ? parseFloat(res.puttDetails[0].d) : NaN;
+  const lastIdx = (() => { for (let k = P.length - 1; k >= 0; k--) if (P[k]) return k; return -1; })();
+  if (C && putt > 0 && isFinite(d1) && d1 > 0 && lastIdx >= 0) {
+    const L = P[lastIdx], dx = L.u - C.u, dv = L.v - C.v, len = Math.hypot(dx, dv) || 1;
+    const m = d1 * MV_STEP_M;
+    P1 = { u: C.u + dx / len * Math.min(m, len), v: C.v + dv / len * Math.min(m, len), steps: d1, m };
+  }
+  // 線（打ごと）
+  const segs = [];
+  for (let k = 0; k < P.length; k++) {
+    const a = P[k]; if (!a) continue;
+    const s = a.s;
+    if (mvIsTrouble(s)) { segs.push({ k, a, kind: 'unknown', fan: mvFanOf(C, a, k) }); continue; }
+    let nk = -1; for (let j = k + 1; j < P.length; j++) if (P[j]) { nk = j; break; }
+    if (nk >= 0) { segs.push({ k, a, b: P[nk], kind: (nk - k - 1) ? 'gap' : 'real' }); continue; }
+    if (!C) continue;
+    if (putt === 0) segs.push({ k, a, b: C, kind: C.est ? 'est' : 'real', holed: true });
+    else if (P1) segs.push({ k, a, b: P1, kind: 'est' });
+    else segs.push({ k, a, b: C, kind: 'est', toCup: true });
+  }
+  const on = parseInt(res.on) || 0;
+  if (on && on !== shots.length && res.score) {
+    notes.push(`記録の打数（${shots.length}）とオン数（${on}）が合いません。` + (on > shots.length ? '入れていない打か、OBなどの処理が入っていない打があるかもしれません。図は記録のある打だけで描いています。' : ''));
+  }
+  const B = { h, shots, P, C, P1, segs, notes, putt, res, o, ang, toUV, onBad: !!(on && on !== shots.length && res.score) };
+  mvTimeline(B);
+  return B;
+}
+
+// 止まった所が記録にない打（OB・池など）：打ち出し方向の記録の幅で描く扇（12/13 上葉さん「2b」）
+function mvFanOf(C, a, k) {
+  const s = a.s;
+  const base = C ? Math.atan2(C.u - a.u, C.v - a.v) : 0;   // 上が0、右回りが＋
+  const rg = MV_FAN[s.dir] || [-25, 25];
+  const cy = mvClubYd(s.club), yd = cy || 200;
+  return { a, k, th0: base + rg[0] * Math.PI / 180, th1: base + rg[1] * Math.PI / 180, R: yd * 0.9144, yd, guess: !cy, dir: MV_FAN[s.dir] ? s.dir : '' };
+}
+function mvFanPts(fan, f) {
+  const pts = [{ u: fan.a.u, v: fan.a.v }], n = 16, R = fan.R * f;
+  for (let i = 0; i <= n; i++) { const th = fan.th0 + (fan.th1 - fan.th0) * i / n; pts.push({ u: fan.a.u + Math.sin(th) * R, v: fan.a.v + Math.cos(th) * R }); }
+  return pts;
+}
+function mvInFan(fan, p) {
+  const du = p.u - fan.a.u, dv = p.v - fan.a.v, r = Math.hypot(du, dv);
+  if (r > fan.R || r < 1) return false;
+  let d = Math.atan2(du, dv) - fan.th0;
+  while (d < -Math.PI) d += 2 * Math.PI; while (d > Math.PI) d -= 2 * Math.PI;
+  return d >= 0 && d <= fan.th1 - fan.th0;
+}
+// 扇とOBの線が重なる区間（OBの線がコースの形にあるときだけ。幾何上の推定）
+function mvObHits(B, fan) {
+  const gf = mvGeoUV(B); if (!gf) return [];
+  const out = [];
+  gf.filter(f => f.k === 'ob').forEach(f => {
+    let cur = null;
+    const pts = f.closed ? f.pts.concat([f.pts[0]]) : f.pts;
+    for (let i = 1; i < pts.length; i++) {
+      const p = pts[i - 1], q = pts[i], L = Math.hypot(q.u - p.u, q.v - p.v), n = Math.max(1, Math.ceil(L / 2));
+      for (let j = 0; j < n; j++) {
+        const a = { u: p.u + (q.u - p.u) * j / n, v: p.v + (q.v - p.v) * j / n }, b = { u: p.u + (q.u - p.u) * (j + 1) / n, v: p.v + (q.v - p.v) * (j + 1) / n };
+        if (mvInFan(fan, { u: (a.u + b.u) / 2, v: (a.v + b.v) / 2 })) { if (!cur) { cur = [a]; out.push(cur); } cur.push(b); } else cur = null;
+      }
+    }
+  });
+  return out.filter(l => l.length >= 2);
+}
+
+// 再生の順番：打ごとの線、最後にパット（グリーンに近づく）
+function mvTimeline(B) {
+  const steps = B.segs.map(g => ({ g }));
+  if (B.C && B.putt > 0) steps.push({ putt: true });
+  const appear = B.P.map(() => Infinity);
+  steps.forEach((st, i) => {
+    const g = st.g; if (!g) return;
+    appear[g.k] = Math.min(appear[g.k], i);
+    if (g.b && g.b.i != null) appear[g.b.i] = Math.min(appear[g.b.i], i + 1);
+  });
+  let prev = 0;
+  appear.forEach((t, k) => { if (!B.P[k]) return; if (!isFinite(t)) appear[k] = prev; prev = appear[k]; });
+  B.steps = steps; B.appear = appear; B.ip = (B.C && B.putt > 0) ? steps.length - 1 : -1;
+}
+
+// 図の範囲：ホール全体と、グリーンの周り
+function mvParamsAll(B) {
+  const all = [];
+  B.P.forEach(p => { if (p) all.push(p); });
+  if (B.C) all.push(B.C);
+  if (B.P1) all.push(B.P1);
+  B.segs.forEach(g => { if (g.fan) mvFanPts(g.fan, 1).forEach(p => all.push(p)); });
+  let u0 = Math.min(...all.map(p => p.u)), u1 = Math.max(...all.map(p => p.u));
+  let v0 = Math.min(...all.map(p => p.v)), v1 = Math.max(...all.map(p => p.v));
+  const minU = 70; if (u1 - u0 < minU) { const c = (u0 + u1) / 2; u0 = c - minU / 2; u1 = c + minU / 2; }
+  const minV = 60; if (v1 - v0 < minV) { const c = (v0 + v1) / 2; v0 = c - minV / 2; v1 = c + minV / 2; }
+  v0 -= 12; v1 += 14;
+  const sc = Math.min((MV_W - 2 * MV_PAD) / (u1 - u0), (MV_H - 2 * MV_PAD) / (v1 - v0));
+  return { sc, cu: (u0 + u1) / 2, cv: (v0 + v1) / 2 };
+}
+function mvParamsGreen(B) {
+  if (!B.C) return null;
+  let cu = B.C.u, cv = B.C.v, span = MV_GREEN_SPAN;
+  if (B.P1) { cu = (B.C.u + B.P1.u) / 2; cv = (B.C.v + B.P1.v) / 2; span = Math.max(span, Math.hypot(B.C.u - B.P1.u, B.C.v - B.P1.v) * 1.6); }
+  return { sc: Math.min((MV_W - 2 * MV_PAD) / span, (MV_H - 2 * MV_PAD) / span), cu, cv };
+}
+function mvParams(B, vz) {
+  const A = B.pa || (B.pa = mvParamsAll(B));
+  if (B.pg === undefined) B.pg = mvParamsGreen(B);
+  const G = B.pg;
+  if (!G || vz <= 0) return A;
+  if (vz >= 1) return G;
+  const e = vz * vz * (3 - 2 * vz);
+  return { sc: Math.exp(Math.log(A.sc) * (1 - e) + Math.log(G.sc) * e), cu: A.cu + (G.cu - A.cu) * e, cv: A.cv + (G.cv - A.cv) * e };
+}
+function mvF(P) { return { sc: P.sc, X: u => MV_W / 2 + (u - P.cu) * P.sc, Y: v => MV_H / 2 - (v - P.cv) * P.sc }; }
+
+function renderMapTab() {
+  const el = $('t-map'); if (!el) return;
+  const r = rnd(); if (!r) { el.innerHTML = ''; return; }
+  const holes = r.holes || [];
+  if (!holes.some(mvHasPos)) {
+    mvStop();
+    el.innerHTML = `<div class="mv-empty">このラウンドには位置の記録がありません。<br><span>位置で飛距離を出す設定を入れて回ったラウンドだけ、地図が出ます。</span></div>`;
+    return;
+  }
+  if (MAPV.hi < 0 || MAPV.hi >= holes.length || MAPV._r !== r) { MAPV._r = r; MAPV.hi = Math.max(0, holes.findIndex(mvHasPos)); mvReset(); MAPV.cyd = null; }
+  const chips = holes.map((h, i) => `<button class="mv-chip${i === MAPV.hi ? ' on' : ''}${mvHasPos(h) ? '' : ' off'}" onclick="mvPick(${i})">${h.num}</button>`).join('');
+  el.innerHTML = `<div class="mv-chips">${chips}</div><div id="mv-body"></div>` +
+    `<details class="mv-chk" id="mv-chk"${MAPV.chkOpen ? ' open' : ''} ontoggle="MAPV.chkOpen=this.open"><summary>ボールの場所の答え合わせ（このラウンド）</summary><div id="mv-chkb"></div></details>`;
+  mvDraw();
+  mvCheckRender();
+  mvGeoLoad(r, false);
+}
+function mvReset() { mvStop(); MAPV.sel = -1; MAPV.t = 1e9; MAPV.view = 'all'; MAPV.vz = 0; MAPV.th = null; }
+function mvPick(i) { MAPV.hi = i; mvReset(); renderMapTab(); }
+function mvStop() { MAPV.play = false; if (MAPV.raf) cancelAnimationFrame(MAPV.raf); MAPV.raf = 0; MAPV.lastTs = 0; }
+
+function mvDraw() {
+  const body = $('mv-body'); if (!body) return;
+  const r = rnd(), h = r.holes[MAPV.hi];
+  const head = `<div class="mv-head"><b>${h.num}番</b>　PAR${h.par}　${h.dist ? h.dist + 'ヤード（公式）' : ''}${h.courseLabel ? '　' + mvEsc(h.courseLabel) : ''}</div>`;
+  if (!mvHasPos(h)) {
+    mvStop(); MAPV.B = null;
+    body.innerHTML = head + `<div class="mv-empty">このホールには位置の記録がありません。</div>` + mvList(h, null);
+    return;
+  }
+  const B = mvBuild(h);
+  MAPV.B = B; MAPV.N = B.steps.length;
+  if (MAPV.t > MAPV.N) MAPV.t = MAPV.N;
+  const ub = (m, t) => `<button class="mv-ub${MAPV.under === m ? ' on' : ''}" data-m="${m}" onclick="mvUnderSet('${m}')">${t}</button>`;
+  const ctl = `<div class="mv-ctl"><button onclick="mvStep(-1)" aria-label="1打もどる">◀ 1打</button><button id="mv-play" class="mv-pl" onclick="mvPlay()">▶ 再生</button><button onclick="mvStep(1)" aria-label="1打すすむ">1打 ▶</button><button id="mv-spd" class="mv-spd" onclick="mvSpeed()">×1</button></div>` +
+    `<div class="mv-ctl mv-ctl2"><span class="mv-ul">下地</span>${ub('illu', '絵')}${ub('photo', '写真')}${ub('none', 'なし')}<button id="mv-all" class="mv-all" onclick="mvAll()">全体に戻る</button></div>`;
+  const hasFan = B.segs.some(g => g.fan);
+  const legend = `<div class="mv-legend"><span><i style="background:#5aa9ff"></i>A・B</span><span><i style="background:#fff"></i>C</span><span><i style="background:#ff6b5e"></i>D・E</span><span><i style="background:#b8c2bb"></i>評価なし</span><span class="mv-l2">● 実測　○ 推定　点線 推定・不明${hasFan ? '　扇 止まった所が記録にない打' : ''}</span></div>`;
+  const fanTxt = hasFan ? B.segs.filter(g => g.fan).map(g => {
+    const f = g.fan, s = g.a.s;
+    return `${g.k + 1}打目（${mvEsc(s.club || '−')}・${mvEsc(s.land || '罰打')}）の扇は、打ち出し方向の記録（${f.dir || '記録なし'}）の幅で、長さは${f.guess ? '200ヤード（この番手の飛距離の記録がないため）' : 'この番手のこれまでの飛距離（' + f.yd + 'ヤード）'}。`;
+  }).join('') + '基準の向きはカップへの向きです。扇は球の通り道ではなく、飛距離や分布には入れません。' : '';
+  const note = `<div class="mv-note">線は記録した位置を結んだもので、球の通り道ではありません。曲がりはドライバーの球筋の記録から描いています。横線はティーからのヤード（50ごと）。` +
+    (B.P1 ? `1パット目は、歩数×${MV_STEP_M.toFixed(2)}mとして置いた推定の位置です。` : '') + fanTxt + `<span id="mv-obnote"></span></div>`;
+  const warn = B.notes.length ? `<div class="mv-warn">${B.notes.map(mvEsc).join('<br>')}</div>` : '';
+  body.innerHTML = head + `<div class="mv-stage"><canvas id="mv-cv" width="${MV_W}" height="${MV_H}"></canvas><div id="mv-svgw"></div></div>` + ctl +
+    `<div class="mv-attr" id="mv-attr"></div><div class="mv-gst" id="mv-gst"></div>` + legend + warn + mvList(h, B) + note;
+  MAPV.drawnP = null;
+  mvSvg(); mvCtl(); mvUnder(); mvGeoMsg();
+}
+
+// ---- 再生 ----
+function mvVzTarget() {
+  if (MAPV.view === 'green') return 1;
+  if (MAPV.view === 'all') return 0;
+  const B = MAPV.B; if (!B || B.ip < 0) return 0;
+  return mvClamp((MAPV.t - B.ip) / 0.5, 0, 1);
+}
+function mvLoop(ts) {
+  MAPV.raf = 0;
+  const sw = $('mv-svgw');
+  if (!sw || !MAPV.B || !sw.offsetParent) { MAPV.play = false; MAPV.lastTs = 0; mvCtl(); return; }   // 地図のタブを離れたら止める
+  const dt = MAPV.lastTs ? Math.min(100, ts - MAPV.lastTs) : 16; MAPV.lastTs = ts;
+  let dirty = false;
+  if (MAPV.play) {
+    MAPV.t = Math.min(MAPV.N, MAPV.t + dt / MV_SEG_MS * MAPV.speed); dirty = true;
+    if (MAPV.t >= MAPV.N) { MAPV.play = false; mvCtl(); }
+  }
+  const tgt = mvVzTarget();
+  if (MAPV.view === 'auto' && MAPV.play) { if (MAPV.vz !== tgt) { MAPV.vz = tgt; dirty = true; } }
+  else if (MAPV.vz !== tgt) { const st = dt / 450; MAPV.vz = MAPV.vz < tgt ? Math.min(tgt, MAPV.vz + st) : Math.max(tgt, MAPV.vz - st); dirty = true; }
+  if (dirty) mvSvg();
+  // 再生中にグリーンへ近づき終えたら、下地をその範囲で描き直す（ぼやけたままにしない）
+  if (MAPV.play && MAPV.view === 'auto' && MAPV.vz === 1 && MAPV.drawnP && MAPV.P && Math.abs(MAPV.drawnP.sc - MAPV.P.sc) > 1e-6) mvUnder();
+  if (MAPV.play || MAPV.vz !== mvVzTarget()) MAPV.raf = requestAnimationFrame(mvLoop);
+  else { MAPV.lastTs = 0; mvCtl(); mvUnderSoon(); }
+}
+function mvKick() { if (!MAPV.raf) { MAPV.lastTs = 0; MAPV.raf = requestAnimationFrame(mvLoop); } }
+function mvPlay() {
+  if (!MAPV.B) return;
+  if (MAPV.play) { MAPV.play = false; mvCtl(); return; }
+  if (MAPV.t >= MAPV.N) MAPV.t = 0;
+  if (MAPV.sel !== -1) { MAPV.sel = -1; mvRows(); }
+  MAPV.view = 'auto'; MAPV.play = true; mvCtl(); mvSvg(); mvKick();
+}
+function mvStep(d) {
+  if (!MAPV.B) return;
+  MAPV.play = false;
+  if (MAPV.sel !== -1) { MAPV.sel = -1; mvRows(); }
+  MAPV.view = 'auto';
+  MAPV.t = d < 0 ? Math.max(0, Math.ceil(MAPV.t - 1e-6) - 1) : Math.min(MAPV.N, Math.floor(MAPV.t + 1e-6) + 1);
+  mvSvg(); mvCtl(); mvKick();
+}
+function mvSpeed() { const L = [1, 2, 0.5]; MAPV.speed = L[(L.indexOf(MAPV.speed) + 1) % L.length]; mvCtl(); }
+function mvAll() { MAPV.view = 'all'; if (MAPV.sel === 'putt') MAPV.sel = -1; mvRows(); mvCtl(); mvKick(); }
+function mvPutt() {
+  if (!MAPV.B || !MAPV.B.C) return;
+  MAPV.play = false; MAPV.t = MAPV.N;
+  const toGreen = !(MAPV.view === 'green' && MAPV.sel === 'putt');
+  MAPV.view = toGreen ? 'green' : 'all'; MAPV.sel = toGreen ? 'putt' : -1;
+  mvRows(); mvSvg(); mvCtl(); mvKick();
+}
+function mvSel(k) {
+  if (k === 'putt') { mvPutt(); return; }
+  MAPV.play = false; MAPV.t = MAPV.N; MAPV.view = 'all';
+  MAPV.sel = (MAPV.sel === k ? -1 : k);
+  mvRows(); mvSvg(); mvCtl(); mvKick();
+}
+function mvRows() { document.querySelectorAll('#mv-body .mv-row[data-k]').forEach(e => e.classList.toggle('on', String(MAPV.sel) === e.dataset.k)); }
+function mvCtl() {
+  const p = $('mv-play'); if (!p) return;
+  p.textContent = MAPV.play ? '⏸ 止める' : (MAPV.t < MAPV.N && MAPV.t > 0 ? '▶ 続き' : '▶ 再生');
+  const s = $('mv-spd'); if (s) s.textContent = '×' + MAPV.speed;
+  const a = $('mv-all'); if (a) a.classList.toggle('dim', MAPV.vz === 0 && mvVzTarget() === 0);
+  document.querySelectorAll('#mv-body .mv-ub').forEach(b => b.classList.toggle('on', b.dataset.m === MAPV.under));
+}
+
+// ---- 図（SVG）。再生中はこれを1コマずつ描き直す ----
+function mvSvg() {
+  const wrap = $('mv-svgw'), B = MAPV.B; if (!wrap || !B) return;
+  const P = mvParams(B, MAPV.vz), F = mvF(P);
+  MAPV.P = P;
+  const t = MAPV.t, sel = MAPV.sel;
+  const vis = k => sel === -1 || sel === 'putt' || sel === k;
+  const frac = i => mvClamp(t - i, 0, 1);
+  let defs = '', svg = '';
+  // ティーからの距離の目安の線（50ヤードごと）
+  if (MAPV.vz < 0.5) {
+    const yStep = 50 * 0.9144, vTop = P.cv + (MV_H / 2) / P.sc;
+    for (let n = 1; n * yStep < vTop; n++) {
+      const y = F.Y(n * yStep);
+      if (y < 8 || y > MV_H - 8) continue;
+      svg += `<line x1="0" x2="${MV_W}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="rgba(255,255,255,.16)" stroke-width="1"/>`;
+      svg += `<text x="6" y="${(y - 3).toFixed(1)}" class="mv-yl">${n * 50}</text>`;
+    }
+  }
+  if (B.C) svg += `<line x1="${F.X(0).toFixed(1)}" y1="${F.Y(0).toFixed(1)}" x2="${F.X(B.C.u).toFixed(1)}" y2="${F.Y(B.C.v).toFixed(1)}" stroke="rgba(255,255,255,.22)" stroke-width="1" stroke-dasharray="2 5"/>`;
+  const labels = [];
+  let obHit = false;
+  B.segs.forEach((g, i) => {
+    if (!vis(g.k)) return;
+    const f = frac(i); if (f <= 0) return;
+    const s = g.a.s, col = mvColor(s.eval);
+    const ax = F.X(g.a.u), ay = F.Y(g.a.v);
+    if (g.kind === 'unknown') {
+      const fan = g.fan, pts = mvFanPts(fan, f), gid = 'mvfg' + g.k;
+      defs += `<radialGradient id="${gid}" gradientUnits="userSpaceOnUse" cx="${ax.toFixed(1)}" cy="${ay.toFixed(1)}" r="${Math.max(1, fan.R * f * P.sc).toFixed(1)}"><stop offset="0" stop-color="${col}" stop-opacity=".45"/><stop offset=".75" stop-color="${col}" stop-opacity=".16"/><stop offset="1" stop-color="${col}" stop-opacity=".03"/></radialGradient>`;
+      svg += `<path d="M${pts.map(p => F.X(p.u).toFixed(1) + ',' + F.Y(p.v).toFixed(1)).join(' L')} Z" fill="url(#${gid})" stroke="${col}" stroke-opacity=".55" stroke-width="1" stroke-dasharray="3 4"/>`;
+      if (f >= 1) {
+        mvObHits(B, fan).forEach(line => {
+          const d = 'M' + line.map(p => F.X(p.u).toFixed(1) + ',' + F.Y(p.v).toFixed(1)).join(' L');
+          svg += `<path d="${d}" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" opacity=".95"/><path d="${d}" fill="none" stroke="#c62828" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`;
+          obHit = true;
+        });
+        const mid = mvFanPts(fan, 0.55)[9];
+        labels.push({ x: F.X(mid.u), y: F.Y(mid.v), t: `${s.club || ''} ${s.land || '罰打'}・止まった所は不明`, k: g.k });
+      }
+      return;
+    }
+    const bx = F.X(g.b.u), by = F.Y(g.b.v);
+    const dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy);
+    const kk = MV_SHAPE_K[s.shape] || 0;
+    // 左の法線（画面座標）×曲がり：スライスは弦の左にふくらみ、右へ曲がって落ちる
+    const cx = (ax + bx) / 2 + (len ? dy / len : 0) * kk * len, cy = (ay + by) / 2 + (len ? -dx / len : 0) * kk * len;
+    const dash = (g.kind === 'est' || g.kind === 'gap') ? ' stroke-dasharray="6 5"' : '';
+    let ex = bx, ey = by, qx = cx, qy = cy;
+    if (f < 1) {   // 2次ベジェを途中で切る（ド・カステリョ）
+      qx = ax + (cx - ax) * f; qy = ay + (cy - ay) * f;
+      const rx = cx + (bx - cx) * f, ry = cy + (by - cy) * f;
+      ex = qx + (rx - qx) * f; ey = qy + (ry - qy) * f;
+    }
+    svg += `<path d="M${ax.toFixed(1)},${ay.toFixed(1)} Q${qx.toFixed(1)},${qy.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)}" fill="none" stroke="${col}" stroke-width="3" stroke-linecap="round"${dash} opacity=".95"/>`;
+    if (f < 1) { svg += `<circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="4.2" fill="#fff" stroke="#123" stroke-width="1"/>`; return; }
+    const yd = (!mvIsTrouble(s) && s.dist && (s.distSrc === 'gps' || s.distSrc === 'manual')) ? s.dist : 0;
+    if (g.kind === 'real' && !g.holed && yd) labels.push({ x: (ax + bx) / 2 * 0.5 + cx * 0.5, y: (ay + by) / 2 * 0.5 + cy * 0.5, t: `${s.club || ''} ${yd}Y`, k: g.k });
+    else if (g.kind === 'gap') labels.push({ x: (ax + bx) / 2, y: (ay + by) / 2, t: '間の打の位置なし', k: g.k });
+  });
+  // パット（推定の1パット目→カップ）
+  if (B.P1 && B.C && (sel === -1 || sel === 'putt')) {
+    const fp = B.ip >= 0 ? mvClamp((t - B.ip - 0.5) / 0.5, 0, 1) : 1;
+    if (fp > 0) {
+      const x0 = F.X(B.P1.u), y0 = F.Y(B.P1.v), x1 = x0 + (F.X(B.C.u) - x0) * fp, y1 = y0 + (F.Y(B.C.v) - y0) * fp;
+      svg += `<line x1="${x0.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${x1.toFixed(1)}" y2="${y1.toFixed(1)}" stroke="#fff" stroke-width="${MAPV.vz > 0.5 ? 2.4 : 1.6}" stroke-dasharray="2 3"/>`;
+      svg += `<circle cx="${x0.toFixed(1)}" cy="${y0.toFixed(1)}" r="${MAPV.vz > 0.5 ? 6 : 4.5}" fill="none" stroke="#fff" stroke-width="1.8"/>`;
+      if (MAPV.vz > 0.5) labels.push({ x: x0, y: y0, t: `1パット目 ${B.P1.steps}歩（推定）`, k: 'putt' });
+    }
+  }
+  // カップの旗
+  if (B.C) {
+    const x = F.X(B.C.u), y = F.Y(B.C.v);
+    svg += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.2" fill="${B.C.est ? 'none' : '#111'}" stroke="#fff" stroke-width="1.4"${B.C.est ? ' stroke-dasharray="2 2"' : ''}/>`;
+    svg += `<line x1="${x.toFixed(1)}" y1="${y.toFixed(1)}" x2="${x.toFixed(1)}" y2="${(y - 20).toFixed(1)}" stroke="#fff" stroke-width="1.6"/>`;
+    svg += `<path d="M${x.toFixed(1)},${(y - 20).toFixed(1)} l12,4 l-12,4 z" fill="${B.C.est ? 'none' : '#ffd54a'}" stroke="#ffd54a" stroke-width="1.2"/>`;
+  }
+  // 打った位置
+  B.P.forEach((p, k) => {
+    if (!p || !vis(k) || B.appear[k] > t + 1e-6) return;
+    const x = F.X(p.u), y = F.Y(p.v);
+    if (x < -20 || x > MV_W + 20 || y < -20 || y > MV_H + 20) return;
+    if (p.acc > 25) svg += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${Math.max(9, p.acc * F.sc).toFixed(1)}" fill="rgba(255,255,255,.08)" stroke="rgba(255,255,255,.35)" stroke-width="1" stroke-dasharray="3 3"/>`;
+    svg += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="9" fill="#fff" stroke="#123" stroke-width="1"/>`;
+    svg += `<text x="${x.toFixed(1)}" y="${(y + 3.8).toFixed(1)}" text-anchor="middle" class="mv-num">${k + 1}</text>`;
+  });
+  // 文字（重なるもの、図の外に出るものは出さない）
+  const placed = [];
+  labels.forEach(l => {
+    const w = [...l.t].reduce((a, c) => a + (c.charCodeAt(0) > 255 ? 11.2 : 6.8), 0) + 8, hgt = 16;
+    let x = l.x + 12, y = l.y - 8;
+    if (x + w > MV_W - 4) x = l.x - 12 - w;
+    if (x < 4) x = 4;
+    if (y < 2 || y + hgt > MV_H - 2) return;
+    const box = { x, y, w, h: hgt };
+    const hit = placed.some(b => !(box.x + box.w < b.x || b.x + b.w < box.x || box.y + box.h < b.y || b.y + b.h < box.y))
+      || B.P.some(p => p && Math.abs(F.X(p.u) - (x + w / 2)) < w / 2 + 6 && Math.abs(F.Y(p.v) - (y + hgt / 2)) < hgt / 2 + 6);
+    if (hit && (sel === -1 || sel === 'putt')) return;
+    placed.push(box);
+    svg += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${hgt}" rx="4" fill="rgba(0,0,0,.5)"/>`;
+    svg += `<text x="${(x + 4).toFixed(1)}" y="${(y + 12).toFixed(1)}" class="mv-lab">${mvEsc(l.t)}</text>`;
+  });
+  wrap.innerHTML = `<svg class="mv-svg" viewBox="0 0 ${MV_W} ${MV_H}" xmlns="http://www.w3.org/2000/svg">${defs ? '<defs>' + defs + '</defs>' : ''}${svg}</svg>`;
+  const on = $('mv-obnote'); if (on) on.textContent = obHit ? '太い赤白の線は、扇とOBの線が重なる範囲です（OB境界にかかる範囲・幾何上の推定）。' : '';
+  // 下地は描いた時の範囲からのずれだけ、見た目で動かす（止まったら描き直す）
+  const cv = $('mv-cv'), D0 = MAPV.drawnP;
+  if (cv && D0) {
+    const k = P.sc / D0.sc, tx = (D0.cu - P.cu) * P.sc / MV_W * 100, ty = (P.cv - D0.cv) * P.sc / MV_H * 100;
+    cv.style.transform = (Math.abs(k - 1) < 1e-4 && Math.abs(tx) < 1e-3 && Math.abs(ty) < 1e-3) ? '' : `translate(${tx.toFixed(3)}%,${ty.toFixed(3)}%) scale(${k.toFixed(5)})`;
+  }
+}
+
+// ---- 下地（航空写真・絵） ----
+function mvUnderSet(m) {
+  MAPV.under = m;
+  try { localStorage.setItem(KEY + '_mapui', JSON.stringify({ under: m })); } catch (e) {}
+  mvCtl(); mvUnder();
+}
+function mvUnderSoon() { clearTimeout(MAPV.utm); MAPV.utm = setTimeout(mvUnder, 60); }
+function mvTile(z, x, y) {
+  const c = mvTile.c || (mvTile.c = {}), k = z + '/' + x + '/' + y;
+  let im = c[k];
+  if (im) return (im.complete && im.naturalWidth) ? im : null;
+  im = new Image(); im.crossOrigin = 'anonymous';
+  im.onload = () => { MAPV.tileErr = false; mvUnderSoon(); };
+  im.onerror = () => { im._err = true; MAPV.tileErr = true; mvUnderSoon(); };
+  im.src = MV_TILE.replace('{z}', z).replace('{x}', x).replace('{y}', y);
+  c[k] = im; return null;
+}
+function mvUnder() {
+  const cv = $('mv-cv'), B = MAPV.B; if (!cv || !B) return;
+  if (MAPV.raf) return;   // 動いている間は描き直さない（止まったら描く）
+  const P = MAPV.P || mvParams(B, MAPV.vz);
+  const dpr = Math.min(2, window.devicePixelRatio || 1), W = Math.round(MV_W * dpr), H = Math.round(MV_H * dpr);
+  if (cv.width !== W) cv.width = W;
+  if (cv.height !== H) cv.height = H;
+  const ctx = cv.getContext('2d'), mode = MAPV.under;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = mode === 'none' ? '#2c6a3c' : '#47603f'; ctx.fillRect(0, 0, W, H);
+  MAPV.drawnP = { sc: P.sc, cu: P.cu, cv: P.cv }; cv.style.transform = '';
+  let msg = '', photo = false, painted = false;
+  if (mode !== 'none') {
+    const lat0 = B.o.lat, cl = Math.cos(lat0 * Math.PI / 180);
+    let z = Math.round(Math.log2(2 * Math.PI * 6371008.8 * cl * P.sc * dpr / 256)); z = mvClamp(z, 14, 18);
+    const n = 256 * Math.pow(2, z), mppE = 2 * Math.PI * 6371008.8 * cl / n;
+    const px0 = (B.o.lng + 180) / 360 * n, s0 = Math.sin(lat0 * Math.PI / 180), py0 = (0.5 - Math.log((1 + s0) / (1 - s0)) / (4 * Math.PI)) * n;
+    const kk = P.sc * mppE * dpr, ca = Math.cos(B.ang), sa = Math.sin(B.ang);
+    const a = kk * ca, b = -kk * sa, c = kk * sa, d = kk * ca, e = dpr * (MV_W / 2 - P.cu * P.sc), f = dpr * (MV_H / 2 + P.cv * P.sc);
+    const det = a * d - b * c, inv = (X, Y) => { const x = X - e, y = Y - f; return { x: (d * x - c * y) / det + px0, y: (-b * x + a * y) / det + py0 }; };
+    const cs = [inv(0, 0), inv(W, 0), inv(0, H), inv(W, H)];
+    const tx0 = Math.floor(Math.min(...cs.map(p => p.x)) / 256), tx1 = Math.floor(Math.max(...cs.map(p => p.x)) / 256);
+    const ty0 = Math.floor(Math.min(...cs.map(p => p.y)) / 256), ty1 = Math.floor(Math.max(...cs.map(p => p.y)) / 256);
+    let need = 0, have = 0, bad = 0;
+    if ((tx1 - tx0 + 1) * (ty1 - ty0 + 1) <= 120) {
+      ctx.setTransform(a, b, c, d, e, f);
+      for (let x = tx0; x <= tx1; x++) for (let y = ty0; y <= ty1; y++) {
+        need++;
+        const im = mvTile(z, x, y);
+        if (im) { have++; ctx.drawImage(im, x * 256 - px0, y * 256 - py0, 256.6, 256.6); }
+        else if (mvTile.c[z + '/' + x + '/' + y]._err) bad++;
+      }
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+    }
+    photo = have > 0;
+    if (!have && bad) msg = '航空写真を読み込めませんでした（電波を確かめてください）。点と線は出ています。';
+    else if (have < need && !bad) msg = '航空写真を読み込んでいます…';
+    if (mode === 'illu' && have && have + bad >= need) {
+      try { const th = mvPosterize(ctx, W, H, MAPV.vz > 0.5 ? MAPV.th : null); if (MAPV.vz <= 0.5 || !MAPV.th) MAPV.th = th; painted = true; }
+      catch (err) { msg = '航空写真の色を読めませんでした（' + (err && err.name || err) + '）。写真のまま出しています。'; }
+    }
+  }
+  // コースの形（OpenStreetMap）
+  const gf = mode === 'none' ? null : mvGeoUV(B);
+  if (gf && gf.length) {
+    const F = mvF(P);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const path = f => { ctx.beginPath(); f.pts.forEach((p, i) => { const x = F.X(p.u), y = F.Y(p.v); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); if (f.closed) ctx.closePath(); };
+    ['water', 'fairway', 'tee', 'bunker', 'green'].forEach(k => gf.filter(f => f.k === k && f.closed).forEach(f => {
+      path(f);
+      if (mode === 'illu') { ctx.fillStyle = MV_STY[k][0]; ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = MV_STY[k][1]; ctx.stroke(); }
+      else { ctx.lineWidth = 1.4; ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.stroke(); }
+    }));
+    gf.filter(f => f.k === 'hole').forEach(f => { path(f); ctx.setLineDash([6, 5]); ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.stroke(); ctx.setLineDash([]); });
+    gf.filter(f => f.k === 'ob').forEach(f => { path(f); ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke(); ctx.setLineDash([5, 5]); ctx.strokeStyle = '#c62828'; ctx.stroke(); ctx.setLineDash([]); });
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }
+  const at = $('mv-attr');
+  if (at) {
+    const osm = gf && gf.length ? (mode === 'illu' ? 'グリーンなどの形は © OpenStreetMap contributors' : '白い線は © OpenStreetMap contributors') : '';
+    at.textContent = mode === 'none' ? '' : ((photo ? (painted ? '出典：国土地理院（全国最新写真（シームレス））の色を塗り分けて作成。' : '出典：国土地理院（全国最新写真（シームレス））を加工して作成。') : '') + osm) + (msg ? (photo || osm ? '　' : '') + msg : '');
+  }
+}
+
+// 写真から描く：航空写真の色をならしてから、数色に塗り分ける（v18bの「位置と地図の試し」と同じ作り）
+// th を渡すと、そのしきい値を使う（グリーンに近づいたときは、ホール全体で決めた値を使う）
+function mvPosterize(ctx, W, H, th) {
+  const PAL = { wood: [63, 107, 53], rough: [140, 192, 99], fair: [176, 220, 128], built: [205, 200, 190] };
+  const im = ctx.getImageData(0, 0, W, H), d = im.data, N = W * H;
+  const L = new Float32Array(N), S = new Float32Array(N), G = new Float32Array(N);
+  for (let i = 0, j = 0; i < N; i++, j += 4) { const r = d[j], gg = d[j + 1], b = d[j + 2]; const mx = Math.max(r, gg, b), mn = Math.min(r, gg, b); L[i] = 0.299 * r + 0.587 * gg + 0.114 * b; S[i] = mx - mn; G[i] = gg - (r + b) / 2; }
+  const R = 5, W1 = W + 1;
+  function integ(A) { const I = new Float64Array(W1 * (H + 1)); for (let y = 0; y < H; y++) { let row = 0; for (let x = 0; x < W; x++) { row += A[y * W + x]; I[(y + 1) * W1 + x + 1] = I[y * W1 + x + 1] + row; } } return I; }
+  const IL = integ(L), IS = integ(S), IG = integ(G);
+  const mL = new Float32Array(N), mS = new Float32Array(N), mG = new Float32Array(N);
+  for (let y = 0; y < H; y++) {
+    const y0 = Math.max(0, y - R), y1 = Math.min(H, y + R + 1);
+    for (let x = 0; x < W; x++) {
+      const x0 = Math.max(0, x - R), x1 = Math.min(W, x + R + 1), ar = (x1 - x0) * (y1 - y0), i = y * W + x;
+      const a = y1 * W1 + x1, b = y0 * W1 + x1, c = y1 * W1 + x0, e = y0 * W1 + x0;
+      mL[i] = (IL[a] - IL[b] - IL[c] + IL[e]) / ar; mS[i] = (IS[a] - IS[b] - IS[c] + IS[e]) / ar; mG[i] = (IG[a] - IG[b] - IG[c] + IG[e]) / ar;
+    }
+  }
+  const isBuilt = i => mS[i] < 22 && mL[i] > 120;
+  function otsu(vals) {
+    if (vals.length < 10) return 0; let lo = Infinity, hi = -Infinity; vals.forEach(v => { if (v < lo) lo = v; if (v > hi) hi = v; }); if (hi <= lo) return lo;
+    const nb = 64, hh = new Array(nb).fill(0), wd = (hi - lo) / nb; vals.forEach(v => { hh[Math.min(nb - 1, Math.floor((v - lo) / wd))]++; });
+    let tot = vals.length, sum = 0; for (let i = 0; i < nb; i++) sum += hh[i] * (lo + (i + 0.5) * wd); let w0 = 0, s0 = 0, best = -1, t = lo;
+    for (let i = 0; i < nb - 1; i++) { w0 += hh[i]; s0 += hh[i] * (lo + (i + 0.5) * wd); const w1 = tot - w0; if (!w0 || !w1) continue; const m0 = s0 / w0, m1 = (sum - s0) / w1, v = w0 * w1 * (m0 - m1) * (m0 - m1); if (v > best) { best = v; t = lo + (i + 1) * wd; } }
+    return t;
+  }
+  let woodL, fairG;
+  if (th) { woodL = th.w; fairG = th.f; }
+  else {
+    const smp = []; for (let i = 0; i < N; i += 17) smp.push(i);
+    woodL = otsu(smp.filter(i => !isBuilt(i)).map(i => mL[i]));
+    fairG = otsu(smp.filter(i => !isBuilt(i) && mL[i] >= woodL).map(i => mG[i]));
+  }
+  for (let i = 0, j = 0; i < N; i++, j += 4) {
+    let k; if (d[j + 3] === 0) k = 'rough'; else if (isBuilt(i)) k = 'built'; else if (mL[i] < woodL) k = 'wood'; else if (mG[i] >= fairG) k = 'fair'; else k = 'rough';
+    const c = PAL[k]; d[j] = c[0]; d[j + 1] = c[1]; d[j + 2] = c[2]; d[j + 3] = 255;
+  }
+  ctx.putImageData(im, 0, 0);
+  return { w: woodL, f: fairG };
+}
+
+// ---- コースの形（OpenStreetMap）。iPhoneのIndexedDB（KEY_geo）に残す ----
+function mvIdb() {
+  return new Promise((res, rej) => {
+    try {
+      const q = indexedDB.open(MV_GEO_DB, 1);
+      q.onupgradeneeded = () => { const db = q.result; if (!db.objectStoreNames.contains('course')) db.createObjectStore('course', { keyPath: 'id' }); if (!db.objectStoreNames.contains('hole')) db.createObjectStore('hole', { keyPath: 'id' }); };
+      q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error);
+    } catch (e) { rej(e); }
+  });
+}
+async function mvIdbAll() { const db = await mvIdb(); return new Promise((res, rej) => { const q = db.transaction('course', 'readonly').objectStore('course').getAll(); q.onsuccess = () => res(q.result || []); q.onerror = () => rej(q.error); }); }
+async function mvIdbPut(c) { const db = await mvIdb(); return new Promise((res, rej) => { const tx = db.transaction('course', 'readwrite'); tx.objectStore('course').put(c); tx.oncomplete = () => res(true); tx.onerror = () => rej(tx.error); }); }
+function mvKind(t) {
+  if (!t) return null; const gf = t.golf;
+  if (gf === 'green') return 'green'; if (gf === 'fairway') return 'fairway'; if (gf === 'bunker') return 'bunker'; if (gf === 'tee') return 'tee'; if (gf === 'hole') return 'hole'; if (gf === 'rough') return 'rough';
+  if (gf === 'out_of_bounds') return 'ob';
+  if (gf === 'water_hazard' || gf === 'lateral_water_hazard' || t.natural === 'water') return 'water';
+  if (t.natural === 'wood' || t.landuse === 'forest') return 'wood';
+  return null;
+}
+const mvR6 = x => Math.round(x * 1e6) / 1e6;
+// GeoJSON相当のFeature（座標は [経度, 緯度]）。出典と確度を付ける
+function mvFeature(k, t, ring, at) {
+  const closed = ring.length >= 4 && ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1] && k !== 'hole';
+  const coords = ring.map(p => [mvR6(p[1]), mvR6(p[0])]);
+  return { type: 'Feature', properties: { kind: k, ref: t.ref || '', par: t.par || '', name: t.name || '', src: 'osm', conf: 'osm', at }, geometry: closed ? { type: 'Polygon', coordinates: [coords] } : { type: 'LineString', coordinates: coords } };
+}
+function mvGeoFromOsm(c) {   // 「位置と地図の試し」が localStorage に残した形を写す（元は消さない）
+  const at = c.at || Date.now(), feats = [];
+  (c.f || []).forEach(x => (x.g || []).forEach(r => { if (r && r.length >= 2) feats.push(mvFeature(x.k, x.t || {}, r, at)); }));
+  return { id: 'osm:' + c.id, name: c.name || '', src: 'osm', at, b: c.b, features: feats, from: 'golf3test_osm' };
+}
+function mvRoundPts(r) {
+  const pts = [];
+  (r.holes || []).forEach(h => { mvShotsOf(h).forEach(s => { if (s.pos && isFinite(s.pos.lat)) pts.push(s.pos); }); if (h.cup && isFinite(h.cup.lat)) pts.push(h.cup); });
+  return pts;
+}
+function mvBBox(pts, m) {
+  const lat = pts.reduce((a, p) => a + p.lat, 0) / pts.length, dLat = m / 111195, dLng = m / (111195 * Math.cos(lat * Math.PI / 180));
+  return { minlat: Math.min(...pts.map(p => p.lat)) - dLat, maxlat: Math.max(...pts.map(p => p.lat)) + dLat, minlon: Math.min(...pts.map(p => p.lng)) - dLng, maxlon: Math.max(...pts.map(p => p.lng)) + dLng };
+}
+function mvCovers(b, pts) { if (!b || !pts.length) return false; let n = 0; pts.forEach(p => { if (p.lat >= b.minlat && p.lat <= b.maxlat && p.lng >= b.minlon && p.lng <= b.maxlon) n++; }); return n / pts.length >= 0.8; }
+function mvGeoQ(b) {
+  const bb = [b.minlat, b.minlon, b.maxlat, b.maxlon].map(x => x.toFixed(6)).join(',');
+  return '[out:json][timeout:60];(way["golf"](' + bb + ');relation["golf"](' + bb + ');way["natural"~"^(water|wood)$"](' + bb + ');way["landuse"="forest"](' + bb + '););out geom;';
+}
+async function mvOverpass(q, G) {
+  let last;
+  for (const u of MV_OVERPASS) {
+    if (document.hidden) { const e = new Error('別のアプリに切り替えたため止まった'); e.hidden = true; throw e; }
+    const ac = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    const tm = setTimeout(() => { if (ac) ac.abort(); }, 45000);
+    try {
+      const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(q), signal: ac ? ac.signal : undefined });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const j = await r.json();
+      if (j && j.remark && /runtime error|timed out|Too many/i.test(j.remark) && !(j.elements && j.elements.length)) throw new Error('サーバーの注意');
+      return j;
+    } catch (e) {
+      if (document.hidden) { const e2 = new Error('別のアプリに切り替えたため止まった'); e2.hidden = true; throw e2; }
+      last = (e && e.name === 'AbortError') ? new Error('45秒で返事がなかった') : e;
+      G.tried = (G.tried || 0) + 1; G.msg = `コースの形（OpenStreetMap）を取り寄せています…（${G.tried}か所目が混んでいたので次へ）`; mvGeoMsg();
+    } finally { clearTimeout(tm); }
+  }
+  throw last || new Error('取り寄せられなかった');
+}
+async function mvGeoLoad(r, force) {
+  const key = (r.date || '') + '|' + (r.time || '') + '|' + (r.course || '');
+  if (!force && MAPV.geo && MAPV.geo.key === key) { mvGeoMsg(); return; }
+  const pts = mvRoundPts(r); if (!pts.length) return;
+  const G = MAPV.geo = { key, state: 'loading', feats: [], msg: 'コースの形を探しています…', ver: (MAPV.geo ? MAPV.geo.ver : 0) + 1 };
+  mvGeoMsg();
+  try {
+    let found = null, from = '';
+    if (!force) {
+      try { const all = await mvIdbAll(); found = all.find(c => c && mvCovers(c.b, pts)) || null; if (found) from = 'idb'; } catch (e) { G.noIdb = true; }
+      if (!found) {
+        try {
+          const o = JSON.parse(localStorage.getItem(KEY + '_osm') || 'null');
+          const c = Object.values((o && o.courses) || {}).find(c => c && mvCovers(c.b, pts));
+          if (c) { found = mvGeoFromOsm(c); from = 'osmcache'; try { await mvIdbPut(found); } catch (e) { G.noIdb = true; } }
+        } catch (e) {}
+      }
+    }
+    if (!found) {
+      G.msg = 'コースの形（OpenStreetMap）を取り寄せています…（1か所45秒まで）'; mvGeoMsg();
+      const b = mvBBox(pts, 250), at = Date.now();
+      const j = await mvOverpass(mvGeoQ(b), G);
+      const feats = [];
+      (j.elements || []).forEach(e => {
+        const k = mvKind(e.tags); if (!k) return;
+        const t = e.tags || {};
+        let rings = [];
+        if (e.type === 'way' && e.geometry) rings = [e.geometry.map(p => [p.lat, p.lon])];
+        else if (e.type === 'relation' && e.members) rings = e.members.filter(m => m.geometry && m.role !== 'inner').map(m => m.geometry.map(p => [p.lat, p.lon]));
+        rings.forEach(rg => { if (rg.length >= 2) feats.push(mvFeature(k, t, rg, at)); });
+      });
+      found = { id: 'osm:' + [b.minlat, b.minlon, b.maxlat, b.maxlon].map(x => x.toFixed(4)).join(','), name: r.course || '', src: 'osm', at, b, features: feats };
+      from = 'fetch';
+      try { await mvIdbPut(found); } catch (e) { G.noIdb = true; }
+    }
+    if (MAPV.geo !== G) return;
+    G.course = found; G.from = from;
+    G.feats = [];
+    (found.features || []).forEach(f => {
+      const gm = f.geometry || {}, cs = gm.type === 'Polygon' ? (gm.coordinates || [])[0] : gm.coordinates;
+      if (!cs || cs.length < 2) return;
+      G.feats.push({ k: (f.properties || {}).kind, ref: (f.properties || {}).ref, closed: gm.type === 'Polygon', ring: cs.map(c => ({ lat: c[1], lng: c[0] })) });
+    });
+    G.state = G.feats.length ? 'ok' : 'empty';
+  } catch (e) {
+    if (MAPV.geo !== G) return;
+    G.state = e && e.hidden ? 'hidden' : 'err';
+    G.err = (e && e.message) || String(e);
+  }
+  G.msg = '';
+  MAPV.geo = G;
+  mvGeoMsg();
+  if (MAPV.B) { MAPV.B._g = null; mvSvg(); }
+  mvUnderSoon(); mvCheckRender();
+}
+function mvGeoMsg() {
+  const el = $('mv-gst'); if (!el) return;
+  const G = MAPV.geo; if (!G) { el.innerHTML = ''; return; }
+  let t = '', btn = false;
+  if (G.state === 'loading') t = G.msg;
+  else if (G.state === 'ok') {
+    const c = k => G.feats.filter(f => f.k === k).length;
+    t = `コースの形：グリーン ${c('green')}、フェアウェイ ${c('fairway')}、バンカー ${c('bunker')}、池 ${c('water')}、林 ${c('wood')}、ホールの線 ${c('hole')}${c('ob') ? '、OBの線 ' + c('ob') : ''}（${G.from === 'fetch' ? '取り寄せて、iPhoneに残しました' : 'iPhoneに残してある形'}）`;
+    btn = true;
+  } else if (G.state === 'empty') { t = 'この辺りのコースの形は、OpenStreetMapにありませんでした。下地は航空写真だけで描きます。'; btn = true; }
+  else if (G.state === 'hidden') t = 'コースの形の取り寄せは、別のアプリに切り替えたため止まりました。この画面に戻ると、自動でやり直します。';
+  else if (G.state === 'err') { t = `コースの形を取り寄せられませんでした（${G.err || ''}。配信元が混んでいます）。点と線は出ています。時間をおいて「取り直す」を押してください。`; btn = true; }
+  el.innerHTML = mvEsc(t) + (btn ? ` <button class="mv-mini" onclick="mvGeoLoad(rnd(),true)">取り直す</button>` : '');
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !MAPV.geo || MAPV.geo.state !== 'hidden') return;
+  const el = $('t-map'); if (!el || el.style.display === 'none') return;
+  const r = rnd(); if (r) setTimeout(() => mvGeoLoad(r, true), 800);
+});
+// そのホールの近くの形を、ホールの図の平面（u, v）に直す
+function mvGeoUV(B) {
+  const G = MAPV.geo; if (!G || !G.feats || !G.feats.length) return null;
+  if (B._g && B._gv === G.ver) return B._g;
+  const out = [];
+  G.feats.forEach(f => {
+    const pts = f.ring.map(B.toUV);
+    if (!pts.some(p => Math.abs(p.u) < 500 && p.v > -300 && p.v < 900)) return;
+    out.push({ k: f.k, ref: f.ref, closed: f.closed, pts });
+  });
+  B._g = out; B._gv = G.ver; return out;
+}
+
+// ---- ボールの場所の答え合わせ（設計図の8） ----
+function mvPip(p, pts) {
+  let c = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const a = pts[i], b = pts[j];
+    if ((a.v > p.v) !== (b.v > p.v) && p.u < (b.u - a.u) * (p.v - a.v) / (b.v - a.v) + a.u) c = !c;
+  }
+  return c;
+}
+function mvSegDist(p, a, b) {
+  const du = b.u - a.u, dv = b.v - a.v, L2 = du * du + dv * dv || 1;
+  const t = mvClamp(((p.u - a.u) * du + (p.v - a.v) * dv) / L2, 0, 1);
+  return { d: Math.hypot(p.u - (a.u + du * t), p.v - (a.v + dv * t)), cross: (p.u - a.u) * dv - (p.v - a.v) * du };
+}
+function mvDistPoly(p, pts) { let d = 1e9; for (let i = 1; i < pts.length; i++) d = Math.min(d, mvSegDist(p, pts[i - 1], pts[i]).d); return d; }
+function mvSide(B, gf, p) {   // 右が＋。ホールの線（ティー→グリーン）が近くにあればそれで、なければティー→カップで決める
+  let best = null, bd = 80;
+  gf.forEach(f => { if (f.k !== 'hole') return; for (let i = 1; i < f.pts.length; i++) { const r = mvSegDist(p, f.pts[i - 1], f.pts[i]); if (r.d < bd) { bd = r.d; best = r; } } });
+  const r = best || mvSegDist(p, { u: 0, v: 0 }, B.C || { u: 0, v: 100 });
+  return r.cross > 0 ? '右' : '左';
+}
+function mvClassify(B, gf, p, from) {
+  const inK = k => gf.some(f => f.k === k && f.closed && mvPip(p, f.pts));
+  if (inK('green')) return { g: 'グリーン' };
+  if (inK('bunker')) return { g: 'バンカー' };
+  if (inK('water')) return { g: '池' };
+  let best = null, bd = 1e9;
+  gf.forEach(f => { if (f.k !== 'green' || !f.closed) return; const d = mvDistPoly(p, f.pts); if (d < bd) { bd = d; best = f; } });
+  if (best && bd <= 25) {
+    const c = { u: best.pts.reduce((a, q) => a + q.u, 0) / best.pts.length, v: best.pts.reduce((a, q) => a + q.v, 0) / best.pts.length };
+    const fr = from || { u: c.u, v: c.v - 50 };
+    let fu = c.u - fr.u, fv = c.v - fr.v; const fl = Math.hypot(fu, fv) || 1; fu /= fl; fv /= fl;
+    const du = p.u - c.u, dv = p.v - c.v, along = du * fu + dv * fv, lat = du * fv - dv * fu;
+    return { g: 'グリーン周り', pos: Math.abs(lat) > Math.abs(along) ? (lat > 0 ? '右' : '左') : (along < 0 ? '手前' : '奥'), d: bd };
+  }
+  if (inK('tee')) return { g: 'ティー' };
+  const side = mvSide(B, gf, p);
+  const fws = gf.filter(f => f.k === 'fairway' && f.closed);
+  const edge = fws.length ? Math.min(...fws.map(f => mvDistPoly(p, f.pts))) : 1e9;
+  if (fws.some(f => mvPip(p, f.pts))) return { g: 'FW', side, edge };
+  if (inK('wood')) return { g: '林', side };
+  if (edge > 150) return { g: null, why: 'フェアウェイの形がない', side };
+  return { g: 'ラフ', side, edge };
+}
+function mvLandGroup(l) {
+  if (!l) return null;
+  let m;
+  if (l === 'FW') return { g: 'FW' };
+  if ((m = l.match(/^(左|右)ラフ/))) return { g: 'ラフ', side: m[1] };
+  if ((m = l.match(/^(左|右)林/))) return { g: '林', side: m[1] };
+  if (l === 'バンカー') return { g: 'バンカー' };
+  if (l === 'グリーンオン') return { g: 'グリーン' };
+  if (l === '花道') return { g: 'グリーン周り', pos: '手前' };
+  if ((m = l.match(/^グリーン(手前|奥|左|右)$/))) return { g: 'グリーン周り', pos: m[1] };
+  if (MV_TROUBLE.includes(l)) return { g: '罰' };
+  return { g: l };
+}
+function mvAutoLabel(A) {
+  if (!A || !A.g) return '−';
+  if (A.g === 'ラフ' || A.g === '林') return A.side + A.g;
+  if (A.g === 'グリーン周り') return 'グリーン' + A.pos;
+  if (A.g === 'グリーン') return 'グリーンオン';
+  return A.g;
+}
+function mvJudge(M, A) {
+  if (!A.g) return { res: 'na', why: A.why || '' };
+  if (A.g === 'ティー') return { res: 'na', why: 'ティーの中（打ち直しや特設ティーかもしれない）' };
+  const nearEdge = A.edge != null && A.edge < 8;
+  if (M.g === A.g) {
+    if ((M.side && A.side && M.side !== A.side) || (M.pos && A.pos && M.pos !== A.pos)) return { res: 'near', why: M.side ? '左右が違う' : '向きが違う' };
+    return { res: 'ok' };
+  }
+  const pr = M.g + '|' + A.g, near = ['FW|グリーン周り', 'グリーン周り|FW', 'グリーン周り|ラフ', 'ラフ|グリーン周り', 'ラフ|林', '林|ラフ'];
+  if (near.includes(pr)) return { res: 'near', why: '境に近い種類' };
+  if ((pr === 'FW|ラフ' || pr === 'ラフ|FW') && nearEdge) return { res: 'near', why: `フェアウェイの縁まで${Math.round(A.edge)}m（位置のずれの内）` };
+  return { res: 'ng' };
+}
+function mvCheckRows(r) {
+  const rows = [], G = MAPV.geo, hasGeo = !!(G && G.feats && G.feats.length);
+  (r.holes || []).forEach(h => {
+    if (!mvHasPos(h)) return;
+    const B = mvBuild(h); if (!B) return;
+    const gf = hasGeo ? (mvGeoUV(B) || []) : [];
+    B.shots.forEach((s, k) => {
+      const row = { hole: h.num, k, club: s.club || '−', man: s.land || '', auto: '−', res: '', why: '', bad: B.onBad };
+      let nk = -1; for (let j = k + 1; j < B.shots.length; j++) if (B.P[j]) { nk = j; break; }
+      let from = null; for (let j = k; j >= 0; j--) if (B.P[j]) { from = B.P[j]; break; }
+      const M = mvLandGroup(s.land);
+      if (mvIsTrouble(s)) { row.res = 'skip'; row.why = 'OB・池などは自動にしない'; }
+      else if (nk < 0) { row.res = 'skip'; row.why = s.land === 'グリーンオン' ? 'この後はパット' : '次の打の位置なし'; }
+      else if (!M) { row.res = 'skip'; row.why = '手の記録なし'; }
+      else if (!gf.length) { row.res = 'na'; row.why = 'コースの形なし'; }
+      else { const A = mvClassify(B, gf, B.P[nk], from); row.auto = mvAutoLabel(A); const j = mvJudge(M, A); row.res = j.res; row.why = j.why || ''; }
+      rows.push(row);
+    });
+  });
+  return rows;
+}
+const MV_RES = { ok: ['合う', 'mv-ok'], near: ['近い', 'mv-nr'], ng: ['違う', 'mv-ng'], na: ['判定できない', 'mv-na'], skip: ['対象外', 'mv-sk'] };
+function mvCheckRender() {
+  const el = $('mv-chkb'); if (!el) return;
+  const r = rnd(); if (!r) { el.innerHTML = ''; return; }
+  const G = MAPV.geo;
+  if (G && G.state === 'loading') { el.innerHTML = `<div class="mv-note">コースの形を待っています…</div>`; return; }
+  const rows = mvCheckRows(r);
+  const cnt = k => rows.filter(x => x.res === k).length, judged = cnt('ok') + cnt('near') + cnt('ng');
+  let t = `<div class="mv-cksum">合う ${cnt('ok')}・近い ${cnt('near')}・違う ${cnt('ng')}・判定できない ${cnt('na')}（対象外 ${cnt('skip')}）${judged ? `<br>判定できた${judged}打のうち、合う ${Math.round(cnt('ok') * 100 / judged)}%・近いまで入れて ${Math.round((cnt('ok') + cnt('near')) * 100 / judged)}%` : ''}</div>`;
+  t += `<div class="mv-cktbl"><div class="mv-ckr mv-ckh"><span>番</span><span>打</span><span>番手</span><span>手で選んだ</span><span>位置と地図</span><span>判定</span></div>`;
+  let lastBad = null;
+  rows.forEach(x => {
+    const R = MV_RES[x.res] || ['', ''];
+    if (x.bad && lastBad !== x.hole) { lastBad = x.hole; t += `<div class="mv-ckbad">${x.hole}番は、記録の打数とオン数が合いません（入れていない打や、OBの選び忘れがあるかもしれません）。</div>`; }
+    t += `<div class="mv-ckr ${R[1]}"><span>${x.hole}</span><span>${x.k + 1}</span><span>${mvEsc(x.club)}</span><span>${mvEsc(x.man || '−')}</span><span>${mvEsc(x.auto)}</span><span>${R[0]}${x.why ? `<small>${mvEsc(x.why)}</small>` : ''}</span></div>`;
+  });
+  t += `</div><div class="mv-note">「位置と地図」は、次の打で番手を押した位置が、コースの形（OpenStreetMap）のどの中にあるかで出しました。グリーンの縁から25m以内は「グリーン周り」とし、手前・奥・左・右は、打った所からグリーンへの向きで決めています。左右はホールの線（なければティー→カップ）のどちら側かです。OB・池は自動にしません（球の所に人がいないため）。フェアウェイの形がないコースでは、FWとラフを分けられません。位置のずれ（±5〜10m）があるので、境の近くは外れやすいです。この結果で、ボールの場所を選ぶ欄をどこまで減らすかを決めます（段階2の2つ目の版）。</div>`;
+  t += `<button class="mv-mini" onclick="mvCheckCopy()">結果をコピー（座標は入りません）</button><span id="mv-ckcp" class="mv-note"></span>`;
+  el.innerHTML = t;
+}
+function mvCheckCopy() {
+  const r = rnd(); if (!r) return;
+  const rows = mvCheckRows(r), G = MAPV.geo;
+  const c = k => G && G.feats ? G.feats.filter(f => f.k === k).length : 0;
+  const L = [`【ボールの場所の答え合わせ】${APP_VERSION}`, `${r.date || ''} ${r.course || ''}`, G && G.state === 'ok' ? `コースの形：グリーン${c('green')} フェアウェイ${c('fairway')} バンカー${c('bunker')} 池${c('water')} 林${c('wood')} ホールの線${c('hole')} OBの線${c('ob')}（${G.from}）` : `コースの形：${G ? G.state : 'なし'}`];
+  const cnt = k => rows.filter(x => x.res === k).length;
+  L.push(`合う${cnt('ok')} 近い${cnt('near')} 違う${cnt('ng')} 判定できない${cnt('na')} 対象外${cnt('skip')}`);
+  rows.forEach(x => L.push(`${x.hole}番 ${x.k + 1}打 ${x.club} 手:${x.man || '−'} 地図:${x.auto} ${(MV_RES[x.res] || [''])[0]}${x.why ? '（' + x.why + '）' : ''}${x.bad ? '［打数とオン数が合わないホール］' : ''}`));
+  const txt = L.join('\n');
+  const done = () => { const e = $('mv-ckcp'); if (e) e.textContent = '　コピーしました。Claudeに貼ってください。'; };
+  const fb = () => { const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e) {} ta.remove(); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, fb); else fb();
+}
+
+function mvList(h, B) {
+  const shots = mvShotsOf(h), res = h.result || {};
+  let t = '<div class="mv-list">';
+  shots.forEach((s, k) => {
+    const yd = mvIsTrouble(s) ? '不明' : (s.dist && (s.distSrc === 'gps' || s.distSrc === 'manual')) ? `${s.dist}Y${s.distSrc === 'manual' ? '（手）' : ''}` : '−';
+    const pen = s.penalty && s.penalty.strokes ? `　${mvEsc(s.penalty.type)}` : '';
+    const nopos = s.pos ? '' : '<span class="mv-np">位置なし</span>';
+    t += `<div class="mv-row${MAPV.sel === k ? ' on' : ''}" data-k="${k}" onclick="mvSel(${k})"><span class="mv-n" style="background:${mvColor(s.eval)}">${k + 1}</span><span class="mv-c">${mvEsc(s.club || '−')}</span><span class="mv-y">${yd}</span><span class="mv-e">${mvEsc(s.eval || '')}</span><span class="mv-l">${mvEsc(s.land || '')}${s.land === 'グリーンオン' && s.distSrc === 'gps' ? '（カップまで）' : ''}${pen}</span>${nopos}</div>`;
+  });
+  const putt = parseInt(res.putt);
+  if (res.score) {
+    const d = (res.puttDetails || []).map(p => p && p.d ? p.d + '歩' : '').filter(Boolean);
+    const p1 = B && B.P1 ? `（1パット目 ${B.P1.steps}歩・およそ${B.P1.m.toFixed(1)}m・推定の位置）` : (putt > 0 ? '（歩数の記録なし）' : '');
+    const can = B && B.C;
+    t += `<div class="mv-row mv-putt${MAPV.sel === 'putt' ? ' on' : ''}" data-k="putt"${can ? ' onclick="mvPutt()"' : ''}>パット ${isNaN(putt) ? '−' : putt}${p1}${d.length > 1 ? '　歩数 ' + d.join('・') : ''}${can ? '<span class="mv-zoom">グリーンに近づく ›</span>' : ''}</div>`;
+    t += `<div class="mv-row mv-sum">${res.score}打（オン${res.on || 0}・パット${res.putt || 0}${res.penalty ? '・罰打' + res.penalty : ''}）</div>`;
+  }
+  return t + '</div>';
+}
+
 </script>
 <style>
+/* v19a・v19b 地図のタブ */
+.mv-chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;-webkit-overflow-scrolling:touch}
+.mv-chips::-webkit-scrollbar{display:none}
+.mv-chip{flex:0 0 auto;min-width:38px;height:36px;border-radius:10px;border:.5px solid var(--bd);background:var(--surf);color:var(--tx);font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+.mv-chip.on{background:var(--g);border-color:var(--g);color:#fff}
+.mv-chip.off{opacity:.35}
+.mv-head{font-size:14px;color:var(--tx);margin:2px 2px 8px}
+.mv-stage{position:relative;border-radius:14px;overflow:hidden;background:#2c6a3c;aspect-ratio:360/470}
+#mv-cv{position:absolute;left:0;top:0;width:100%;height:100%;display:block;transform-origin:50% 50%}
+#mv-svgw{position:relative}
+.mv-svg{width:100%;height:auto;display:block}
+.mv-yl{font-size:10px;fill:rgba(255,255,255,.7);font-variant-numeric:tabular-nums;paint-order:stroke;stroke:rgba(0,0,0,.35);stroke-width:2px}
+.mv-num{font-size:11px;font-weight:700;fill:#123}
+.mv-lab{font-size:11px;fill:#fff;font-weight:600}
+.mv-ctl{display:flex;gap:6px;margin:8px 0 0;align-items:center}
+.mv-ctl button{flex:1;height:40px;border-radius:10px;border:.5px solid var(--bd);background:var(--surf);color:var(--tx);font-size:14px;font-weight:600;padding:0 4px;white-space:nowrap}
+.mv-ctl .mv-pl{flex:1.35;background:var(--g);border-color:var(--g);color:#fff}
+.mv-ctl .mv-spd{flex:0 0 50px;font-variant-numeric:tabular-nums}
+.mv-ctl2{margin-top:6px}
+.mv-ctl2 .mv-ul{flex:0 0 auto;font-size:12px;color:var(--mt);margin-right:2px}
+.mv-ctl2 button{height:34px;font-size:13px}
+.mv-ctl2 .mv-ub{flex:0 0 50px}
+.mv-ctl2 .mv-ub.on{background:var(--gl);border-color:var(--g);color:var(--g)}
+.mv-ctl2 .mv-all.dim{opacity:.45}
+.mv-attr{font-size:11px;color:var(--mt);margin:6px 2px 0;line-height:1.5}
+.mv-gst{font-size:12px;color:var(--mt);margin:4px 2px;line-height:1.55}
+.mv-mini{font-size:12px;padding:5px 10px;border-radius:8px;border:.5px solid var(--bd);background:var(--surf);color:var(--tx);margin:4px 0}
+.mv-legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--mt);margin:8px 2px 4px}
+.mv-legend i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:4px;vertical-align:middle;border:.5px solid rgba(0,0,0,.25)}
+.mv-l2{width:100%}
+.mv-warn{font-size:13px;color:#b45309;background:rgba(245,158,11,.1);border-radius:10px;padding:8px 10px;margin:6px 0;line-height:1.55}
+.mv-list{margin:8px 0;border:.5px solid var(--bd);border-radius:12px;overflow:hidden;background:var(--surf)}
+.mv-row{display:flex;align-items:center;gap:8px;padding:9px 10px;border-bottom:.5px solid var(--bd);font-size:14px;color:var(--tx)}
+.mv-row:last-child{border-bottom:none}
+.mv-row.on{background:var(--gl)}
+.mv-n{flex:0 0 22px;height:22px;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#123;border:.5px solid rgba(0,0,0,.25)}
+.mv-c{flex:0 0 40px;font-weight:600}
+.mv-y{flex:0 0 76px;font-variant-numeric:tabular-nums}
+.mv-e{flex:0 0 16px;color:var(--mt)}
+.mv-l{flex:1;color:var(--mt);font-size:13px}
+.mv-np{font-size:11px;color:#b45309}
+.mv-putt,.mv-sum{font-size:13px;color:var(--mt);flex-wrap:wrap}
+.mv-zoom{margin-left:auto;color:var(--g);font-size:12px;white-space:nowrap}
+.mv-note{font-size:12px;color:var(--mt);line-height:1.6;margin:6px 2px}
+.mv-empty{padding:24px 10px;text-align:center;color:var(--tx);font-size:15px;line-height:1.7}
+.mv-empty span{font-size:12px;color:var(--mt)}
+.mv-chk{margin:14px 0 4px;border:.5px solid var(--bd);border-radius:12px;background:var(--surf);padding:0 10px}
+.mv-chk summary{font-size:14px;font-weight:600;color:var(--tx);padding:12px 0;cursor:pointer}
+.mv-cksum{font-size:13px;color:var(--tx);line-height:1.6;margin:0 0 8px}
+.mv-cktbl{border-top:.5px solid var(--bd);font-size:12px}
+.mv-ckr{display:grid;grid-template-columns:24px 20px 38px 1fr 1fr 76px;gap:4px;padding:6px 0;border-bottom:.5px solid var(--bd);color:var(--tx);align-items:start;line-height:1.4}
+.mv-ckr small{display:block;font-size:10.5px;color:var(--mt);line-height:1.35}
+.mv-ckh{color:var(--mt);font-size:11px}
+.mv-ok span:last-child{color:#2e7d32;font-weight:600}
+.mv-nr{background:rgba(245,158,11,.08)}
+.mv-ng{background:rgba(255,107,94,.12)}
+.mv-ng span:last-child{color:#c62828;font-weight:600}
+.mv-na,.mv-sk{color:var(--mt)}
+.mv-ckbad{font-size:11.5px;color:#b45309;background:rgba(245,158,11,.1);padding:5px 6px;margin:4px 0 0;border-radius:6px;line-height:1.45}
+#t-map{max-width:480px;margin:0 auto}
+
 #gl-open{display:block;width:100%;margin:8px 0 4px;padding:12px;border-radius:12px;border:2px dashed #2e7d32;background:#f1f8e9;color:#1b5e20;font-size:15px;font-weight:600}
 #gl{position:fixed;inset:0;z-index:9999;background:#f7f7f4;color:#222;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(env(safe-area-inset-top) + 10px) 12px calc(env(safe-area-inset-bottom) + 30px);display:none;font-size:14px}
 #gl h3{font-size:16px;margin:18px 0 6px}
