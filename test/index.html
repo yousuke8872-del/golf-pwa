@@ -2013,7 +2013,7 @@ const FUKUOKA = [
 // ========== STATE ==========
 const KEY = 'golf3test';
 const IS_TEST = true;
-const APP_VERSION = 'v20a';
+const APP_VERSION = 'v20b';
 const TRASH_DAYS = 30;
 let D = {
   rounds: [],
@@ -3540,12 +3540,35 @@ function showPenaltyDialog(shot, shotIdx, nextAction) {
   let opts = '';
   let title = '';
   let desc = '';
-  if(shot.land === 'OB') {
-    title = `🚧 OBの処理を選択`;
-    desc = `${shotIdx+1}打目のOB（${shot.club||'-'}）。ローカルルール等を考慮して処理を選んでください。`;
+  // v20b 2026/12/14 Claude：打数は前の打の罰打も数えた番号で出す（前は配列の順番のままで、前に罰打があると1つずれていた）
+  let num = shotIdx + 1;
+  try { const hh = hole(); if (hh && hh.shots) num = h1Num(hh, shotIdx); } catch(e) {}
+  // v20b：トラブルの種類（trouble）で処置を分ける（ChatGPTの見直し。前は land だけで分けていたので、アンプレヤブルでペナルティエリアの処置が出ていた）
+  const tr = (typeof h1Trouble === 'function') ? h1Trouble(shot) : '';
+  if(tr === 'アンプレヤブル') {
+    title = `🪨 アンプレヤブルの処置`;
+    desc = `${num}打目（${shot.club||'-'}）をアンプレヤブルにしました。どれも1打罰です（バンカーの外へ出すときだけ2打罰）。`;
+    opts += `<div class="penalty-opt recommend" onclick="applyPenalty(${shotIdx},'アンプレ・2クラブレングス',1)">
+      <div class="pt">① 2クラブレングス以内にドロップ（1打罰）</div>
+      <div class="pd">球のあった所から、ホールに近づかない2クラブレングス以内。次は <strong>${num+2}打目</strong></div></div>`;
+    opts += `<div class="penalty-opt" onclick="applyPenalty(${shotIdx},'アンプレ・後方線上',1)">
+      <div class="pt">② 後方線上にドロップ（1打罰）</div>
+      <div class="pd">ホールと球を結んだ線の後ろ。次は <strong>${num+2}打目</strong></div></div>`;
+    opts += `<div class="penalty-opt" onclick="applyPenalty(${shotIdx},'アンプレ・打ち直し',1)">
+      <div class="pt">③ 前に打った所から打ち直し（1打罰）</div>
+      <div class="pd">前の打の場所に戻る。次は <strong>${num+2}打目</strong></div></div>`;
+    opts += `<div class="penalty-opt" onclick="applyPenalty(${shotIdx},'アンプレ・バンカーの外へ',2)">
+      <div class="pt">④ バンカーの外の後方線上にドロップ（2打罰）</div>
+      <div class="pd">バンカーの中でアンプレヤブルにしたときだけ。次は <strong>${num+3}打目</strong></div></div>`;
+  } else if(shot.land === 'OB') {
+    const lost = tr === '紛失';
+    title = lost ? `🔍 紛失（球が見つからない）の処置` : `🚧 OBの処理を選択`;
+    desc = lost
+      ? `${num}打目（${shot.club||'-'}）の球が見つかりません。ローカルルール等を考慮して処置を選んでください。球が見つかったときは、トラブルを取り消してください。`
+      : `${num}打目のOB（${shot.club||'-'}）。ローカルルール等を考慮して処理を選んでください。`;
     opts += `<div class="penalty-opt recommend" onclick="applyPenalty(${shotIdx},'打ち直し',1)">
       <div class="pt">① 打ち直し（1打罰）</div>
-      <div class="pd">同じ場所から再ショット。次の打数 = ${shotIdx+1}+1+1 = <strong>${shotIdx+3}打目</strong></div></div>`;
+      <div class="pd">同じ場所から再ショット。次の打数 = ${num}+1+1 = <strong>${num+2}打目</strong></div></div>`;
     opts += `<div class="penalty-opt" onclick="applyPenalty(${shotIdx},'プレイング4',2)">
       <div class="pt">② プレイング4（特設ティー・2打罰）</div>
       <div class="pd">特設ティーから次は <strong>4打目相当</strong> として打つ（ティーショット時）</div></div>`;
@@ -3554,15 +3577,15 @@ function showPenaltyDialog(shot, shotIdx, nextAction) {
         <div class="pt">③ プレイング3（特設ティー・1打罰）</div>
         <div class="pd">ティーショット限定。特設ティーから <strong>3打目</strong> として打つ</div></div>`;
     }
-    opts += `<div class="penalty-opt" onclick="applyPenalty(${shotIdx},'罰なし',0)">
+    if(!lost) opts += `<div class="penalty-opt" onclick="applyPenalty(${shotIdx},'罰なし',0)">
       <div class="pt">④ 罰なしで継続</div>
       <div class="pd">ローカルルールでセーフ等。罰打加算なし</div></div>`;
   } else if(shot.land === '池ポチャ' || shot.land === 'ペナルティ') {
     title = `💧 ${shot.land === '池ポチャ' ? '池ポチャ' : 'ペナルティエリア'}の処理`;
-    desc = `${shotIdx+1}打目で${shot.land}。次の処理を選んでください。`;
+    desc = `${num}打目で${shot.land}。次の処理を選んでください。`;
     opts += `<div class="penalty-opt recommend" onclick="applyPenalty(${shotIdx},'1打罰でドロップ',1)">
       <div class="pt">① 1打罰でドロップ</div>
-      <div class="pd">通常処理。次の打数 = ${shotIdx+1}+1+1 = <strong>${shotIdx+3}打目</strong></div></div>`;
+      <div class="pd">通常処理。次の打数 = ${num}+1+1 = <strong>${num+2}打目</strong></div></div>`;
     opts += `<div class="penalty-opt" onclick="applyPenalty(${shotIdx},'打ち直し（1打罰）',1)">
       <div class="pt">② 元の場所から打ち直し（1打罰）</div>
       <div class="pd">前のショット位置に戻って打ち直し</div></div>`;
@@ -6912,6 +6935,11 @@ function mvList(h, B) {
 
 
 // =====================================================================
+// v20b 2026/12/14 Claude：ChatGPTの見直し（AI会議室「依頼：試し版v20a…」）から
+//   ・処置の画面をトラブルの種類で分ける。アンプレヤブルは専用の処置（2クラブレングス・後方線上・打ち直し・バンカーの外へ）
+//   ・紛失は題を「紛失」にし、「罰なし」を出さない
+//   ・暫定球の「なかった」で、OBか紛失かを選ぶ
+//   ・処置の画面の打数を、前の罰打も数えた番号で出す
 // v20a 2026/12/14 Claude：ラウンド中の入力を1ホール1画面にする
 //   （上葉さんの案。AI会議室「ラウンド中の入力を1ホール1画面にする…」。12/14 上葉さん「1 Ａ」、回転盤はA・Bを切り替えて比べる、確定の解除は長押し）
 //   行＝打（ティーショット・2打目…）。列＝打・番手・方向・評価・球筋・確定
@@ -6992,10 +7020,10 @@ function h1RowHtml(h, i) {
   </div>`;
   if (!s) return out;
   if (pst === 'pending' && i === h.shots.length - 1) {
-    out += `<div class="h1-sub prov">最初の球は？<button onclick="h1ProvFound()">あった</button><button onclick="h1ProvLost()">なかった（OB）</button></div>`;
+    out += `<div class="h1-sub prov">最初の球は？<button onclick="h1ProvFound()">あった</button><button onclick="h1ProvLost()">なかった</button></div>`;
   } else if (tr) {
     out += s.penalty
-      ? `<div class="h1-sub pen" onclick="h1SubTap(${i})">${tr}　${mvEsc(s.penalty.type)}${s.penalty.strokes ? `<b>罰 ＋${s.penalty.strokes}</b>` : ''}</div>`
+      ? `<div class="h1-sub pen" onclick="h1SubTap(${i})">${tr}　${mvEsc(String(s.penalty.type || '').replace(/^アンプレ・/, ''))}${s.penalty.strokes ? `<b>罰 ＋${s.penalty.strokes}</b>` : ''}</div>`
       : `<div class="h1-sub pen pend" onclick="h1SubTap(${i})">${tr}　処置がまだ（押して選ぶ）</div>`;
   } else if (s.land) {
     out += `<div class="h1-sub" onclick="h1SubTap(${i})">→ ${mvEsc(s.land)}${s.dist > 0 ? '　' + s.dist + 'Y' : ''}</div>`;
@@ -7440,7 +7468,8 @@ function h1Prov() {
 function h1ProvAsk() {
   h1Sheet(`<h3>暫定球</h3><div class="pdesc">最初の球はありましたか？</div>
     <div class="penalty-opt" onclick="h1ProvFound()"><div class="pt">最初の球があった</div><div class="pd">暫定球を取り消し（打数に入れない）、最初の球から続けます</div></div>
-    <div class="penalty-opt" onclick="h1ProvLost()"><div class="pt">最初の球はなかった</div><div class="pd">最初の球をOB（1打罰）とし、暫定球で続けます</div></div>
+    <div class="penalty-opt" onclick="h1ProvLost('OB')"><div class="pt">最初の球はなかった：OBだった</div><div class="pd">最初の球をOB（1打罰）とし、暫定球で続けます</div></div>
+    <div class="penalty-opt" onclick="h1ProvLost('紛失')"><div class="pt">最初の球はなかった：見つからなかった（紛失）</div><div class="pd">最初の球を紛失（1打罰）とし、暫定球で続けます</div></div>
     <button class="btn btn-g" style="margin-top:8px" onclick="h1Close()">やめる</button>`);
 }
 function h1ProvFound() {
@@ -7449,12 +7478,21 @@ function h1ProvFound() {
   (h.voidShots = h.voidShots || []).push(pv);
   sv(); h1Close(); h1Render(); gToast('暫定球を取り消しました。最初の球から続けます');
 }
-function h1ProvLost() {
+// v20b：「なかった」で、OBだったか見つからなかった（紛失）かを選ぶ（ChatGPTの見直し。前は先に紛失を選んでいないとOBになった）
+function h1ProvLost(kind) {
   const h = hole(), n = h.shots.length, pv = h.shots[n - 1], o = h.shots[n - 2]; if (!pv || !pv.prov || !o) return;
-  o.land = 'OB'; o.trouble = o.trouble === '紛失' ? '紛失' : 'OB'; o.dist = 0; delete o.distSrc;
+  if (kind !== 'OB' && kind !== '紛失') {
+    const pre = o.trouble === '紛失' ? '紛失' : o.trouble === 'OB' ? 'OB' : '';
+    h1Sheet(`<h3>最初の球はなかった</h3><div class="pdesc">どちらでしたか。どちらも1打罰で、暫定球で続けます。</div>
+      <div class="penalty-opt${pre === 'OB' ? ' recommend' : ''}" onclick="h1ProvLost('OB')"><div class="pt">OBだった</div><div class="pd">OBの外に出ているのが分かった</div></div>
+      <div class="penalty-opt${pre === '紛失' ? ' recommend' : ''}" onclick="h1ProvLost('紛失')"><div class="pt">見つからなかった（紛失）</div><div class="pd">OBではない所で、探しても見つからなかった</div></div>
+      <button class="btn btn-g" style="margin-top:8px" onclick="h1Close()">やめる</button>`);
+    return;
+  }
+  o.land = 'OB'; o.trouble = kind; o.dist = 0; delete o.distSrc;
   o.penalty = { type: '打ち直し', strokes: 1 }; pv.prov.state = 'used';
   pv.remain = o.remain || pv.remain;
-  sv(); h1Close(); h1Render(); gToast('最初の球をOB（1打罰）にしました。暫定球で続けます');
+  sv(); h1Close(); h1Render(); gToast(`最初の球を${kind === '紛失' ? '紛失' : 'OB'}（1打罰）にしました。暫定球で続けます`);
 }
 
 // ---- 行を足す・減らす、ホールの情報、回転盤の開き方 ----
