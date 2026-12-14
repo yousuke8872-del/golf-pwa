@@ -1882,7 +1882,7 @@ const FUKUOKA = [
 // ========== STATE ==========
 const KEY = 'golf3test';
 const IS_TEST = true;
-const APP_VERSION = 'v19c';
+const APP_VERSION = 'v19d';
 const TRASH_DAYS = 30;
 let D = {
   rounds: [],
@@ -2379,8 +2379,10 @@ function clubOrder(c) {
 // 番手別飛距離統計（C以上のみ・グリーンオンはremain代用・PT除外・番手順）
 function buildClubStats(shots) {
   const m = {};
+  const bad = cupBadShots();   // v19d：カップの位置がおかしいホールのグリーンに乗った打は入れない（12/14「1A」）
   shots.forEach(s => {
     if(!s.club || s.club === 'PT') return;
+    if(bad.has(s)) return;
     if(!distCountable(s)) return;
     const d = effShotDist(s);
     if(d <= 0) return;
@@ -5399,6 +5401,32 @@ function cupTap(e) {
   CUP.tap = { lat: +ll.lat.toFixed(7), lng: +ll.lng.toFixed(7) };
   cupDraw();
 }
+// v19d 2026/12/14 Claude：カップの位置が明らかにおかしいか（上葉さん「1A」）。写真の上で押さずに終えたカップ（src 'last'）で、
+// 次のホールのティーの近く（30m以内）で記録されたか、最後に打った所からの距離がその番手ではありえないとき「おかしい」とする。記録は書き換えない
+function clubMaxYd(c) {
+  const T = { DR: 230, '1W': 230, '3W': 210, '4W': 200, '5W': 195, '7W': 185, UT: 180, '3U': 185, '4U': 180, '5U': 175, '3I': 180, '4I': 175, '5I': 165, '6I': 155, '7I': 145, '8I': 135, '9I': 125, PW: 110, AW: 100, '48°': 105, '50°': 100, '52°': 95, '54°': 88, '56°': 80, '58°': 72, '60°': 65, PT: 15 };
+  const t = T[c]; return t ? Math.round(t * 1.3 + 10) : 260;
+}
+function cupBadInfo(h, r) {
+  if (!h || !h.cup || h.cup.src !== 'last' || !isFinite(h.cup.lat)) return null;
+  const sh = (h.shots || []).filter(s => s && !(s.prov && s.prov.state === 'void') && s.pos && isFinite(s.pos.lat));
+  if (!sh.length) return null;
+  const L = sh[sh.length - 1], dL = distM(L.pos, h.cup), yd = toYd(dL);
+  let nearNext = false;
+  if (r && Array.isArray(r.holes)) {
+    const i = r.holes.indexOf(h), nh = i >= 0 ? r.holes[i + 1] : null;
+    const np = nh && (nh.shots || []).find(s => s && s.pos && isFinite(s.pos.lat));
+    if (np && distM(np.pos, h.cup) < 30) nearNext = true;
+  }
+  if (dL <= 40 || !(nearNext || yd > clubMaxYd(L.club))) return null;
+  return { yd, nearNext, club: L.club || '' };
+}
+// カップの位置がおかしいホールの「グリーンに乗った打」（距離がカップまでの距離なので、飛距離の平均や分布に入れない）
+function cupBadShots() {
+  const S = new Set();
+  (D.rounds || []).forEach(r => (r.holes || []).forEach(h => { if (cupBadInfo(h, r)) (h.shots || []).forEach(s => { if (s && s.land === 'グリーンオン') S.add(s); }); }));
+  return S;
+}
 function recomputeRemains(h) {
   if (!h || !h.cup) return;
   h.shots.forEach(s => { if (s.pos) s.remain = toYd(distM(s.pos, h.cup)); });
@@ -5411,7 +5439,12 @@ function cupDone(useTap) {
     if (!CUP.tap) { gToast('カップのあった所を、写真の上で押してください'); return; }
     h.cup = { lat: CUP.tap.lat, lng: CUP.tap.lng, src: 'tap' };
   } else {
-    const p = CUP.green ? CUP.green.cen : (CUP.here || CUP.last);
+    let p = CUP.green ? CUP.green.cen : (CUP.here || CUP.last);
+    // v19d：押さずに終えたとき、今いる所が最後に打った所からその番手ではありえないほど離れていたら（次のティーなど）、カップの位置を残さない（12/14「1A」）
+    if (p && !CUP.green && CUP.here && CUP.last) {
+      const sh = h.shots.filter(s => s.pos), L = sh[sh.length - 1], dm = distM(CUP.last, CUP.here);
+      if (dm > 40 && toYd(dm) > clubMaxYd(L && L.club)) { p = null; gToast('今いる所は最後に打った所から離れているので、カップの位置は残しませんでした'); }
+    }
     h.cup = p ? { lat: +p.lat.toFixed(7), lng: +p.lng.toFixed(7), src: CUP.green ? 'green' : 'last' } : null;
   }
   recomputeRemains(h);
@@ -5434,6 +5467,9 @@ function cupFinish() {
 // v19c 2026/12/13 Claude：7の3。層（全ショット／ティーショット分布／番手別）、ホール別メモの数字の組み込み
 //   （距離と楽天GORAアプリの円。ティーショットの基準の向きは円の向き。12/13 上葉さん「A」）、
 //   打数とオン数が合わないホールを分布と扇の長さから外す、新しいラウンドに courseId を足す
+// v19d 2026/12/14 Claude：iPhoneで見た上葉さんの声から。カップの位置が明らかにおかしいホール（次のティーで記録）は推定のカップに替える（「1A」）、
+//   円の表示を消す（向きの基準としてだけ使う。「2A」）、グリーンへのアップをやめてパットは数だけ（「3A」）、線の伸びを1本1.5秒に、
+//   答え合わせで、コースの形がない所は航空写真の色からFW・ラフ・林・バンカーを見分ける（「4A」）
 // 座標はiPhoneの中だけで使う（画面やコピーに座標の数字は出さない）
 // =====================================================================
 var MAPV = { hi: -1, sel: -1, t: 0, N: 0, play: false, speed: 1, view: 'all', vz: 0, raf: 0, lastTs: 0, B: null, P: null, drawnP: null, th: null, under: 'illu', geo: null, cyd: null, tileErr: false,
@@ -5452,7 +5488,8 @@ const MV_STEP_M = 0.70;   // 1歩の長さ（上葉さん 12/13「70cmくらい�
 const MV_W = 360, MV_H = 470, MV_PAD = 26;
 const MV_SHAPE_K = { 'スライス': 0.16, 'フェード': 0.07, 'ストレート': 0, 'ドロー': -0.07, 'フック': -0.16 };
 const MV_TROUBLE = ['OB', '池ポチャ', 'ペナルティ'];
-const MV_SEG_MS = 800;          // 線1本の時間（×1）
+const MV_SEG_MS = 1500;         // 線1本の時間（×1）。v19d：0.8秒から1.5秒に（12/14「もう少しゆっくり」）
+const MV_PUTT_EST = false;      // v19d：1パット目の推定の位置とグリーンへのアップはやめた（12/14「3A」）
 const MV_GREEN_SPAN = 40;       // パットで近づくときの幅（m）
 const MV_FAN = { '真ん中': [-5, 5], '右': [5, 25], '左': [-25, -5] };   // 12/13 上葉さん「2b」
 const MV_TILE = 'https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg';
@@ -5504,7 +5541,6 @@ function mvMemoTxt(m) {
   if (!m) return '';
   const d = m.d || [];
   let t = m.one ? `レギュラー ${d[2]}・バック ${d[0]}` : `レギュラー ベント${d[2]}・高麗${d[3]}（バック ベント${d[0]}・高麗${d[1]}）`;
-  if (m.c) t += `／楽天GORAの円 ${m.c[0]}Y・ピンへの線より${Math.abs(m.c[1]) < 1 ? 'ほぼまっすぐ' : mvDegTxt(m.c[1])}（狙い目ではない${m.g ? '。アプリの旗は' + m.g + 'のグリーン' : ''}）`;
   return t;
 }
 
@@ -5552,14 +5588,24 @@ function mvBuild(h, rr) {
   const res = h.result || {};
   const pts = shots.map((s, i) => s.pos ? Object.assign(xy(s.pos), { i, s, acc: s.pos.acc || 0 }) : null);
   let cup = null;
-  if (h.cup && isFinite(h.cup.lat)) cup = Object.assign(xy(h.cup), { est: h.cup.src === 'last', src: h.cup.src });
+  const cupBad = cupBadInfo(h, rr);
   const lastP = [...pts].reverse().find(p => p);
+  if (cupBad) {
+    // v19d：記録のカップは使わず、ティーから最後に打った所の向きに、公式の距離（最後に打った所より先）だけ進んだ所を推定のカップにする（12/14「1A」）
+    const T = pts.find(p => p), L = lastP, dTL = (T && L) ? Math.hypot(L.x - T.x, L.y - T.y) : 0;
+    const where = cupBad.nearNext ? '次のホールのティーの近く' : '最後に打った所から' + cupBad.yd + 'ヤード';
+    if (T && L && L !== T && dTL > 5) {
+      const R = Math.max((parseInt(h.dist) || 0) * 0.9144, dTL + 5);
+      cup = { x: T.x + (L.x - T.x) / dTL * R, y: T.y + (L.y - T.y) / dTL * R, est: true, src: 'auto', yd: Math.round(R / 0.9144) };
+      notes.push(`カップの位置の記録は、ホールを終えた所（${where}）だったので使わず、ティーから最後に打った所の向きに${cup.yd}ヤード進んだ所を推定のカップにしています。グリーンに乗った打の距離は出していません。`);
+    } else notes.push(`カップの位置の記録は、ホールを終えた所（${where}）だったので使っていません。1打でグリーンに乗ったので向きが分からず、線を描けません。`);
+  } else if (h.cup && isFinite(h.cup.lat)) cup = Object.assign(xy(h.cup), { est: h.cup.src === 'last', src: h.cup.src });
   const axisEnd = cup || lastP;
   // 図の向き：ティー（原点）→カップを上に
   let ang = 0;
   if (axisEnd && Math.hypot(axisEnd.x, axisEnd.y) > 5) ang = Math.atan2(axisEnd.x, axisEnd.y);
   else notes.push('カップの位置がないため、向きは北を上にしています。');
-  if (!cup) notes.push('カップの位置の記録がありません。');
+  if (!cup && !cupBad) notes.push('カップの位置の記録がありません。');
   const rot = p => ({ u: p.x * Math.cos(ang) - p.y * Math.sin(ang), v: p.x * Math.sin(ang) + p.y * Math.cos(ang) });
   const toUV = p => rot(xy(p));
   // u：右が＋（m）、v：カップ方向が＋（m）
@@ -5570,7 +5616,7 @@ function mvBuild(h, rr) {
   let P1 = null;
   const d1 = res.puttDetails && res.puttDetails[0] ? parseFloat(res.puttDetails[0].d) : NaN;
   const lastIdx = (() => { for (let k = P.length - 1; k >= 0; k--) if (P[k]) return k; return -1; })();
-  if (C && putt > 0 && isFinite(d1) && d1 > 0 && lastIdx >= 0) {
+  if (MV_PUTT_EST && C && putt > 0 && isFinite(d1) && d1 > 0 && lastIdx >= 0) {
     const L = P[lastIdx], dx = L.u - C.u, dv = L.v - C.v, len = Math.hypot(dx, dv) || 1;
     const m = d1 * MV_STEP_M;
     P1 = { u: C.u + dx / len * Math.min(m, len), v: C.v + dv / len * Math.min(m, len), steps: d1, m };
@@ -5595,7 +5641,7 @@ function mvBuild(h, rr) {
   if (on && on !== shots.length && res.score) {
     notes.push(`記録の打数（${shots.length}）とオン数（${on}）が合いません。` + (on > shots.length ? '入れていない打か、OBなどの処理が入っていない打があるかもしれません。図は記録のある打だけで描いています。' : ''));
   }
-  const B = { h, shots, P, C, P1, segs, notes, putt, res, o, ang, toUV, onBad: !!(on && on !== shots.length && res.score), memo: B0.memo, base, _g: B0._g, _gv: B0._gv };
+  const B = { h, shots, P, C, P1, segs, notes, putt, res, o, ang, toUV, onBad: !!(on && on !== shots.length && res.score), memo: B0.memo, base, _g: B0._g, _gv: B0._gv, cupBad };
   mvTimeline(B);
   return B;
 }
@@ -5623,7 +5669,7 @@ function mvBase(B) {
   if (gf && gf.length) { const g = mvGreenAt(gf, B.C); if (g) { pin = g; pinSrc = 'osm'; } }
   if (Math.hypot(pin.u - T.u, pin.v - T.v) < 30) return null;
   const thPin = Math.atan2(pin.u - T.u, pin.v - T.v);
-  if ((parseInt(h.par) || 0) >= 4 && m && m.c) {
+  if ((parseInt(h.par) || 0) >= 4 && m && m.c && B.C.src !== 'auto') {
     const th = thPin + m.c[1] * Math.PI / 180, R = m.c[0] * 0.9144;
     return { th, pt: { u: T.u + Math.sin(th) * R, v: T.v + Math.cos(th) * R }, yd: m.c[0], deg: m.c[1], src: 'circle', pinSrc };
   }
@@ -5673,7 +5719,7 @@ function mvObHits(B, fan) {
 // 再生の順番：打ごとの線、最後にパット（グリーンに近づく）
 function mvTimeline(B) {
   const steps = B.segs.map(g => ({ g }));
-  if (B.C && B.putt > 0) steps.push({ putt: true });
+  // v19d：パットの段（グリーンへのアップ）はやめた（12/14「3A」）
   const appear = B.P.map(() => Infinity);
   steps.forEach((st, i) => {
     const g = st.g; if (!g) return;
@@ -5682,7 +5728,7 @@ function mvTimeline(B) {
   });
   let prev = 0;
   appear.forEach((t, k) => { if (!B.P[k]) return; if (!isFinite(t)) appear[k] = prev; prev = appear[k]; });
-  B.steps = steps; B.appear = appear; B.ip = (B.C && B.putt > 0) ? steps.length - 1 : -1;
+  B.steps = steps; B.appear = appear; B.ip = -1;
 }
 
 // 図の範囲：ホール全体と、グリーンの周り
@@ -5691,7 +5737,6 @@ function mvParamsAll(B) {
   B.P.forEach(p => { if (p) all.push(p); });
   if (B.C) all.push(B.C);
   if (B.P1) all.push(B.P1);
-  if (B.base && B.base.pt) all.push(B.base.pt);
   B.segs.forEach(g => { if (g.fan) mvFanPts(g.fan, 1).forEach(p => all.push(p)); });
   let u0 = Math.min(...all.map(p => p.u)), u1 = Math.max(...all.map(p => p.u));
   let v0 = Math.min(...all.map(p => p.v)), v1 = Math.max(...all.map(p => p.v));
@@ -5730,7 +5775,7 @@ function renderMapTab() {
   if (MAPV.hi < 0 || MAPV.hi >= holes.length || MAPV._r !== r) { MAPV._r = r; MAPV.hi = Math.max(0, holes.findIndex(mvHasPos)); mvReset(); MAPV.cyd = null; MAPV.dsel = -1; }
   const lb = (v, t) => `<button class="mv-ub${MAPV.layer === v ? ' on' : ''}" onclick="mvLayer('${v}')">${t}</button>`;
   const lay = `<div class="mv-ctl mv-ctl2 mv-lay"><span class="mv-ul">層</span>${lb('all', '全ショット')}${lb('tee', 'ティーショット分布')}${lb('club', '番手別')}</div>`;
-  const chk = `<details class="mv-chk" id="mv-chk"${MAPV.chkOpen ? ' open' : ''} ontoggle="MAPV.chkOpen=this.open"><summary>ボールの場所の答え合わせ（このラウンド）</summary><div id="mv-chkb"></div></details>`;
+  const chk = `<details class="mv-chk" id="mv-chk"${MAPV.chkOpen ? ' open' : ''} ontoggle="mvChkToggle(this.open)"><summary>ボールの場所の答え合わせ（このラウンド）</summary><div id="mv-chkb"></div></details>`;
   if (MAPV.layer === 'all') {
     const chips = holes.map((h, i) => `<button class="mv-chip${i === MAPV.hi ? ' on' : ''}${mvHasPos(h) ? '' : ' off'}" onclick="mvPick(${i})">${h.num}</button>`).join('');
     el.innerHTML = lay + `<div class="mv-chips">${chips}</div><div id="mv-body"></div>` + chk;
@@ -5764,14 +5809,14 @@ function mvDraw() {
   if (MAPV.t > MAPV.N) MAPV.t = MAPV.N;
   const ub = (m, t) => `<button class="mv-ub${MAPV.under === m ? ' on' : ''}" data-m="${m}" onclick="mvUnderSet('${m}')">${t}</button>`;
   const ctl = `<div class="mv-ctl"><button onclick="mvStep(-1)" aria-label="1打もどる">◀ 1打</button><button id="mv-play" class="mv-pl" onclick="mvPlay()">▶ 再生</button><button onclick="mvStep(1)" aria-label="1打すすむ">1打 ▶</button><button id="mv-spd" class="mv-spd" onclick="mvSpeed()">×1</button></div>` +
-    `<div class="mv-ctl mv-ctl2"><span class="mv-ul">下地</span>${ub('illu', '絵')}${ub('photo', '写真')}${ub('none', 'なし')}<button id="mv-all" class="mv-all" onclick="mvAll()">全体に戻る</button></div>`;
+    `<div class="mv-ctl mv-ctl2"><span class="mv-ul">下地</span>${ub('illu', '絵')}${ub('photo', '写真')}${ub('none', 'なし')}</div>`;
   const hasFan = B.segs.some(g => g.fan);
   const legend = `<div class="mv-legend"><span><i style="background:#5aa9ff"></i>A・B</span><span><i style="background:#fff"></i>C</span><span><i style="background:#ff6b5e"></i>D・E</span><span><i style="background:#b8c2bb"></i>評価なし</span><span class="mv-l2">● 実測　○ 推定　点線 推定・不明${hasFan ? '　扇 止まった所が記録にない打' : ''}</span></div>`;
   const fanTxt = hasFan ? B.segs.filter(g => g.fan).map(g => {
     const f = g.fan, s = g.a.s;
     return `${g.k + 1}打目（${mvEsc(s.club || '−')}・${mvEsc(s.land || '罰打')}）の扇は、打ち出し方向の記録（${f.dir || '記録なし'}）の幅で、長さは${f.guess ? '200ヤード（この番手の飛距離の記録がないため）' : 'この番手のこれまでの飛距離（' + f.yd + 'ヤード）'}。`;
-  }).join('') + (B.segs.some(g => g.fan && g.fan.baseSrc === 'circle') ? 'ティーショットの扇の基準の向きは、楽天GORAアプリの円の向き（狙い目ではない）、ほかはカップへの向きです。' : '基準の向きはカップへの向きです。') + '扇は球の通り道ではなく、飛距離や分布には入れません。' : '';
-  const circTxt = B.base && B.base.src === 'circle' ? `黄色の点線の輪は、ホール別メモの楽天GORAアプリの円（${B.base.yd}Y・ピンへの線より${mvDegTxt(B.base.deg)}）を、この日の1打目の位置から当てはめた所です。狙い目ではありません。ティーショット分布の基準の向きに使います。` : '';
+  }).join('') + (B.segs.some(g => g.fan && g.fan.baseSrc === 'circle') ? 'ティーショットの扇の基準の向きは、フェアウェイの向きの目安（ホール別メモの数字）、ほかはカップへの向きです。' : '基準の向きはカップへの向きです。') + '扇は球の通り道ではなく、飛距離や分布には入れません。' : '';
+  const circTxt = '';   // v19d：円の表示はやめた（12/14「2A」）
   const note = `<div class="mv-note">線は記録した位置を結んだもので、球の通り道ではありません。曲がりはドライバーの球筋の記録から描いています。横線はティーからのヤード（50ごと）。` +
     (B.P1 ? `1パット目は、歩数×${MV_STEP_M.toFixed(2)}mとして置いた推定の位置です。` : '') + fanTxt + circTxt + `<span id="mv-obnote"></span></div>`;
   const warn = B.notes.length ? `<div class="mv-warn">${B.notes.map(mvEsc).join('<br>')}</div>` : '';
@@ -5783,6 +5828,7 @@ function mvDraw() {
 
 // ---- 再生 ----
 function mvVzTarget() {
+  if (!MV_PUTT_EST) return 0;   // v19d：グリーンへのアップはやめた（12/14「3A」）
   if (MAPV.view === 'green') return 1;
   if (MAPV.view === 'all') return 0;
   const B = MAPV.B; if (!B || B.ip < 0) return 0;
@@ -5867,14 +5913,8 @@ function mvSvg() {
     }
   }
   if (B.C) svg += `<line x1="${F.X(0).toFixed(1)}" y1="${F.Y(0).toFixed(1)}" x2="${F.X(B.C.u).toFixed(1)}" y2="${F.Y(B.C.v).toFixed(1)}" stroke="rgba(255,255,255,.22)" stroke-width="1" stroke-dasharray="2 5"/>`;
-  // ホール別メモの円（狙い目ではない。ティーショット分布の基準の向き。7の3）
+  // v19d：円の表示はやめた（向きの基準としてだけ使う。12/14「2A」）
   let circLab = null;
-  if (B.base && B.base.pt && B.P[0] && MAPV.vz < 0.5 && (sel === -1 || sel === 0)) {
-    const T = B.P[0], cx0 = F.X(B.base.pt.u), cy0 = F.Y(B.base.pt.v);
-    svg += `<line x1="${F.X(T.u).toFixed(1)}" y1="${F.Y(T.v).toFixed(1)}" x2="${cx0.toFixed(1)}" y2="${cy0.toFixed(1)}" stroke="rgba(255,213,74,.45)" stroke-width="1.2" stroke-dasharray="4 4"/>`;
-    svg += `<circle cx="${cx0.toFixed(1)}" cy="${cy0.toFixed(1)}" r="8" fill="none" stroke="#ffd54a" stroke-width="1.6" stroke-dasharray="3 2.5" opacity=".9"/>`;
-    circLab = { x: cx0, y: cy0, t: '円（狙い目ではない）', k: 0 };
-  }
   const labels = [];
   let obHit = false;
   B.segs.forEach((g, i) => {
@@ -5931,6 +5971,7 @@ function mvSvg() {
     svg += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.2" fill="${B.C.est ? 'none' : '#111'}" stroke="#fff" stroke-width="1.4"${B.C.est ? ' stroke-dasharray="2 2"' : ''}/>`;
     svg += `<line x1="${x.toFixed(1)}" y1="${y.toFixed(1)}" x2="${x.toFixed(1)}" y2="${(y - 20).toFixed(1)}" stroke="#fff" stroke-width="1.6"/>`;
     svg += `<path d="M${x.toFixed(1)},${(y - 20).toFixed(1)} l12,4 l-12,4 z" fill="${B.C.est ? 'none' : '#ffd54a'}" stroke="#ffd54a" stroke-width="1.2"/>`;
+    if (B.C.src === 'auto') labels.push({ x, y: y - 14, t: 'カップ（推定）', k: 'cup' });
   }
   // 打った位置
   B.P.forEach((p, k) => {
@@ -6318,7 +6359,7 @@ function mvJudge(M, A) {
     if ((M.side && A.side && M.side !== A.side) || (M.pos && A.pos && M.pos !== A.pos)) return { res: 'near', why: M.side ? '左右が違う' : '向きが違う' };
     return { res: 'ok' };
   }
-  const pr = M.g + '|' + A.g, near = ['FW|グリーン周り', 'グリーン周り|FW', 'グリーン周り|ラフ', 'ラフ|グリーン周り', 'ラフ|林', '林|ラフ'];
+  const pr = M.g + '|' + A.g, near = ['FW|グリーン周り', 'グリーン周り|FW', 'グリーン周り|ラフ', 'ラフ|グリーン周り', 'ラフ|林', '林|ラフ', 'バンカー|グリーン周り', 'グリーン周り|バンカー'];
   if (near.includes(pr)) return { res: 'near', why: '境に近い種類' };
   if ((pr === 'FW|ラフ' || pr === 'ラフ|FW') && nearEdge) return { res: 'near', why: `フェアウェイの縁まで${Math.round(A.edge)}m（位置のずれの内）` };
   return { res: 'ng' };
@@ -6337,12 +6378,125 @@ function mvCheckRows(r) {
       if (mvIsTrouble(s)) { row.res = 'skip'; row.why = 'OB・池などは自動にしない'; }
       else if (nk < 0) { row.res = 'skip'; row.why = s.land === 'グリーンオン' ? 'この後はパット' : '次の打の位置なし'; }
       else if (!M) { row.res = 'skip'; row.why = '手の記録なし'; }
-      else if (!gf.length) { row.res = 'na'; row.why = 'コースの形なし'; }
-      else { const A = mvClassify(B, gf, B.P[nk], from); row.auto = mvAutoLabel(A); const j = mvJudge(M, A); row.res = j.res; row.why = j.why || ''; }
+      else {
+        // v19d：コースの形がない所は、カップの周りと航空写真の色で見分ける（12/14「4A」）
+        const A = mvClassify2(B, gf, B.P[nk], from, B.P[nk].s.pos), lab = mvAutoLabel(A);
+        row.auto = lab === '−' ? lab : lab + ({ photo: '（写真）', cup: '（カップ）' }[A.by] || '');
+        const j = mvJudge(M, A); row.res = j.res; row.why = j.why || '';
+      }
       rows.push(row);
     });
   });
   return rows;
+}
+// ---- 航空写真の色でボールの場所を見分ける（v19d 2026/12/14 Claude。上葉さん「4A」） ----
+// コースの形（OpenStreetMap）がない所で使う。国土地理院の航空写真（ズーム17、1画素およそ1m）を、ボールの所の周りだけ読み、
+// 「絵」と同じ決まり（明るさ・色の濃さ・緑み）で、林・ラフ・芝の短い所（FW）・砂など（バンカー。道も入ることがある）に分ける。
+// しきい値はラウンドごとに、読んだ写真全体から決める。写真の画素はiPhoneの中だけで使い、残さない
+const MV_PZ = 17, MV_PR = 5, MV_PMIX = 0.65, MV_CUPR = 38;
+var MVPH = { key: '', state: '' };
+function mvLL2px(lat, lng, z) { const n = 256 * Math.pow(2, z), s = Math.sin(lat * Math.PI / 180); return { x: (lng + 180) / 360 * n, y: (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n }; }
+function mvPKey(p) { return (+p.lat).toFixed(7) + ',' + (+p.lng).toFixed(7); }
+function mvPhotoRetry() { MVPH = { key: '', state: '' }; mvCheckRender(); }
+function mvChkToggle(o) { const was = !!MAPV.chkOpen; MAPV.chkOpen = !!o; if (MAPV.chkOpen && !was) mvCheckRender(); }
+function mvPhotoPrep(r) {
+  const key = D.rounds.indexOf(r) + '|' + (r.date || '') + '|' + (r.course || '');
+  if (MVPH.key === key && MVPH.state) return;   // 読めなかったときは「読み直す」で
+  const st = MVPH = { key, state: 'loading', need: 0, got: 0, bad: 0, tiles: {}, res: {}, th: null, err: '', pts: [] };
+  (r.holes || []).forEach(h => mvShotsOf(h).forEach((s, k) => { if (k > 0 && s.pos && isFinite(s.pos.lat)) st.pts.push(s.pos); }));
+  const ks = new Set(), m = MV_PR + 3;
+  st.pts.forEach(p => { const q = mvLL2px(p.lat, p.lng, MV_PZ); [-m, m].forEach(dx => [-m, m].forEach(dy => ks.add(Math.floor((q.x + dx) / 256) + '/' + Math.floor((q.y + dy) / 256)))); });
+  st.need = ks.size;
+  if (!ks.size) { st.state = 'none'; return; }
+  ks.forEach(k => {
+    const xy = k.split('/').map(Number), im = new Image();
+    im.crossOrigin = 'anonymous';
+    im.onload = () => { st.got++; mvPhotoDone(st); };
+    im.onerror = () => { im._err = true; st.bad++; mvPhotoDone(st); };
+    im.src = MV_TILE.replace('{z}', MV_PZ).replace('{x}', xy[0]).replace('{y}', xy[1]);
+    st.tiles[k] = im;
+  });
+  setTimeout(() => { if (st.state === 'loading') mvPhotoDone(st, true); }, 40000);
+}
+function mvOtsu(vals) {
+  if (vals.length < 10) return 0; let lo = Infinity, hi = -Infinity; vals.forEach(v => { if (v < lo) lo = v; if (v > hi) hi = v; }); if (hi <= lo) return lo;
+  const nb = 64, hh = new Array(nb).fill(0), wd = (hi - lo) / nb; vals.forEach(v => { hh[Math.min(nb - 1, Math.floor((v - lo) / wd))]++; });
+  let tot = vals.length, sum = 0; for (let i = 0; i < nb; i++) sum += hh[i] * (lo + (i + 0.5) * wd); let w0 = 0, s0 = 0, best = -1, t = lo;
+  for (let i = 0; i < nb - 1; i++) { w0 += hh[i]; s0 += hh[i] * (lo + (i + 0.5) * wd); const w1 = tot - w0; if (!w0 || !w1) continue; const m0 = s0 / w0, m1 = (sum - s0) / w1, v = w0 * w1 * (m0 - m1) * (m0 - m1); if (v > best) { best = v; t = lo + (i + 1) * wd; } }
+  return t;
+}
+function mvPhotoDone(st, force) {
+  if (MVPH !== st || st.state !== 'loading') return;
+  if (!force && st.got + st.bad < st.need) { mvPhotoMsg(); return; }
+  try {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 256;
+    const ctx = cv.getContext('2d', { willReadFrequently: true });
+    const px = {};
+    Object.keys(st.tiles).forEach(k => {
+      const im = st.tiles[k];
+      if (im._err || !im.complete || !im.naturalWidth) return;
+      ctx.clearRect(0, 0, 256, 256); ctx.drawImage(im, 0, 0, 256, 256);
+      px[k] = ctx.getImageData(0, 0, 256, 256).data;
+    });
+    st.tiles = {};
+    if (!Object.keys(px).length) { st.state = 'err'; st.err = '航空写真を読み込めませんでした（電波を確かめてください）'; mvCheckRender(); return; }
+    // 1画素の明るさ・色の濃さ・緑み（5×5でならす）
+    const raw = (gx, gy) => { const d = px[Math.floor(gx / 256) + '/' + Math.floor(gy / 256)]; if (!d) return null; const j = ((gy & 255) * 256 + (gx & 255)) * 4; return [d[j], d[j + 1], d[j + 2]]; };
+    const val = (gx, gy) => {
+      let L = 0, S = 0, G = 0, n = 0;
+      for (let y = gy - 2; y <= gy + 2; y++) for (let x = gx - 2; x <= gx + 2; x++) { const c = raw(x, y); if (!c) continue; const mx = Math.max(c[0], c[1], c[2]), mn = Math.min(c[0], c[1], c[2]); L += 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]; S += mx - mn; G += c[1] - (c[0] + c[2]) / 2; n++; }
+      return n ? { L: L / n, S: S / n, G: G / n } : null;
+    };
+    const isBuilt = v => v.S < 22 && v.L > 120;
+    // しきい値（このラウンドの写真全体から）
+    const smp = [];
+    Object.keys(px).forEach(k => { const t = k.split('/').map(Number); for (let y = 4; y < 256; y += 9) for (let x = 4; x < 256; x += 9) { const v = val(t[0] * 256 + x, t[1] * 256 + y); if (v) smp.push(v); } });
+    const nb = smp.filter(v => !isBuilt(v)), woodL = mvOtsu(nb.map(v => v.L)), fairG = mvOtsu(nb.filter(v => v.L >= woodL).map(v => v.G));
+    st.th = { w: Math.round(woodL), f: Math.round(fairG * 10) / 10 };
+    const cls = v => isBuilt(v) ? 'built' : v.L < woodL ? 'wood' : v.G >= fairG ? 'fair' : 'rough';
+    st.pts.forEach(p => {
+      const q = mvLL2px(p.lat, p.lng, MV_PZ), cx = Math.floor(q.x), cy = Math.floor(q.y), cnt = {};
+      let n = 0;
+      for (let y = -MV_PR; y <= MV_PR; y++) for (let x = -MV_PR; x <= MV_PR; x++) {
+        if (x * x + y * y > MV_PR * MV_PR) continue;
+        const v = val(cx + x, cy + y); if (!v) continue;
+        const c = cls(v); cnt[c] = (cnt[c] || 0) + 1; n++;
+      }
+      if (!n) return;
+      const best = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
+      st.res[mvPKey(p)] = { k: best, share: cnt[best] / n };
+    });
+    st.state = 'ok';
+  } catch (e) { st.state = 'err'; st.err = '航空写真の色を読めませんでした（' + ((e && e.name) || e) + '）'; }
+  mvCheckRender();
+}
+function mvPhotoMsg() { const e = $('mv-phst'); if (e && MVPH.state === 'loading') e.textContent = `航空写真を読み込んでいます（${MVPH.got + MVPH.bad}/${MVPH.need}）…`; }
+function mvPhotoTxt() {
+  const st = MVPH;
+  if (!st.state) return '';
+  if (st.state === 'loading') return `航空写真を読み込んでいます（${st.got + st.bad}/${st.need}）…`;
+  if (st.state === 'err') return st.err;
+  if (st.state === 'none') return '位置の記録のある打がありません。';
+  return `航空写真：${st.got}枚を読みました${st.bad ? `（読めなかった ${st.bad}枚）` : ''}。`;
+}
+// 場所を決める順：コースの形（あれば）→ カップの周り（グリーンの形がないときの目安）→ 航空写真の色
+function mvClassify2(B, gf, p, from, ll) {
+  if (gf.length) { const A = mvClassify(B, gf, p, from); if (A.g) return Object.assign(A, { by: 'osm' }); }
+  const ph = ll && MVPH.res ? MVPH.res[mvPKey(ll)] : null;
+  if (B.C && Math.hypot(p.u - B.C.u, p.v - B.C.v) <= MV_CUPR) {
+    if (B.C.src === 'auto') return { g: null, why: 'カップの位置が推定なので、グリーン周りは決めない' };
+    if (ph && ph.k === 'built') return { g: 'バンカー', by: 'photo', share: ph.share };
+    const fr = from || { u: B.C.u, v: B.C.v - 50 };
+    let fu = B.C.u - fr.u, fv = B.C.v - fr.v; const fl = Math.hypot(fu, fv) || 1; fu /= fl; fv /= fl;
+    const du = p.u - B.C.u, dv = p.v - B.C.v, along = du * fu + dv * fv, lat = du * fv - dv * fu;
+    return { g: 'グリーン周り', pos: Math.abs(lat) > Math.abs(along) ? (lat > 0 ? '右' : '左') : (along < 0 ? '手前' : '奥'), by: 'cup' };
+  }
+  if (!ph) return { g: null, why: MVPH.state === 'loading' ? '航空写真を読み込み中' : MVPH.state === 'err' ? '航空写真を読めない' : MVPH.state ? 'その所の航空写真がない' : 'コースの形なし' };
+  const G = { fair: 'FW', rough: 'ラフ', wood: '林', built: 'バンカー' }[ph.k];
+  const A = { g: G, by: 'photo', share: ph.share };
+  if (G === 'ラフ' || G === '林') A.side = mvSide(B, gf, p);
+  if (ph.share < MV_PMIX) A.edge = 4;   // 色が混ざっている所は、境に近いとみなす（FWとラフの食い違いを「近い」に）
+  return A;
 }
 const MV_RES = { ok: ['合う', 'mv-ok'], near: ['近い', 'mv-nr'], ng: ['違う', 'mv-ng'], na: ['判定できない', 'mv-na'], skip: ['対象外', 'mv-sk'] };
 function mvCheckRender() {
@@ -6350,6 +6504,7 @@ function mvCheckRender() {
   const r = rnd(); if (!r) { el.innerHTML = ''; return; }
   const G = MAPV.geo;
   if (G && G.state === 'loading') { el.innerHTML = `<div class="mv-note">コースの形を待っています…</div>`; return; }
+  if (MAPV.chkOpen) mvPhotoPrep(r);   // v19d：開いたときだけ航空写真を読む
   const rows = mvCheckRows(r);
   const cnt = k => rows.filter(x => x.res === k).length, judged = cnt('ok') + cnt('near') + cnt('ng');
   let t = `<div class="mv-cksum">合う ${cnt('ok')}・近い ${cnt('near')}・違う ${cnt('ng')}・判定できない ${cnt('na')}（対象外 ${cnt('skip')}）${judged ? `<br>判定できた${judged}打のうち、合う ${Math.round(cnt('ok') * 100 / judged)}%・近いまで入れて ${Math.round((cnt('ok') + cnt('near')) * 100 / judged)}%` : ''}</div>`;
@@ -6360,7 +6515,7 @@ function mvCheckRender() {
     if (x.bad && lastBad !== x.hole) { lastBad = x.hole; t += `<div class="mv-ckbad">${x.hole}番は、記録の打数とオン数が合いません（入れていない打や、OBの選び忘れがあるかもしれません）。</div>`; }
     t += `<div class="mv-ckr ${R[1]}"><span>${x.hole}</span><span>${x.k + 1}</span><span>${mvEsc(x.club)}</span><span>${mvEsc(x.man || '−')}</span><span>${mvEsc(x.auto)}</span><span>${R[0]}${x.why ? `<small>${mvEsc(x.why)}</small>` : ''}</span></div>`;
   });
-  t += `</div><div class="mv-note">「位置と地図」は、次の打で番手を押した位置が、コースの形（OpenStreetMap）のどの中にあるかで出しました。グリーンの縁から25m以内は「グリーン周り」とし、手前・奥・左・右は、打った所からグリーンへの向きで決めています。左右はホールの線（なければティー→カップ）のどちら側かです。OB・池は自動にしません（球の所に人がいないため）。フェアウェイの形がないコースでは、FWとラフを分けられません。位置のずれ（±5〜10m）があるので、境の近くは外れやすいです。この結果で、ボールの場所を選ぶ欄をどこまで減らすかを決めます（段階2の2つ目の版）。</div>`;
+  t += `</div><div class="mv-note"><span id="mv-phst">${mvEsc(mvPhotoTxt())}</span>${MVPH.state === 'err' ? ' <button class="mv-mini" onclick="mvPhotoRetry()">読み直す</button>' : ''}</div><div class="mv-note">「位置と地図」は、次の打で番手を押した位置から、次の順で出しました（v19d）。(1) コースの形（OpenStreetMap）があれば、その中か。(2) グリーンの形がないときは、カップから${MV_CUPR}m以内を「グリーン周り」とする（グリーンの縁から25mの目安。砂の色ならバンカー）。(3) それ以外は、国土地理院の航空写真の色（半径${MV_PR}mの中でいちばん多い色）で、FW（芝の短い所）・ラフ・林・バンカー（砂。道も入ることがある）に分ける。色が混ざっている所は境に近いとみなし、FWとラフの食い違いは「近い」にします。「（写真）」「（カップ）」は、(3)・(2)で出したものです。以下はOpenStreetMapでの決まりです。グリーンの縁から25m以内は「グリーン周り」とし、手前・奥・左・右は、打った所からグリーンへの向きで決めています。左右はホールの線（なければティー→カップ）のどちら側かです。OB・池は自動にしません（球の所に人がいないため）。フェアウェイの形がないコースでは、FWとラフを分けられません。位置のずれ（±5〜10m）があるので、境の近くは外れやすいです。この結果で、ボールの場所を選ぶ欄をどこまで減らすかを決めます（段階2の2つ目の版）。</div>`;
   t += `<button class="mv-mini" onclick="mvCheckCopy()">結果をコピー（座標は入りません）</button><span id="mv-ckcp" class="mv-note"></span>`;
   el.innerHTML = t;
 }
@@ -6369,6 +6524,7 @@ function mvCheckCopy() {
   const rows = mvCheckRows(r), G = MAPV.geo;
   const c = k => G && G.feats ? G.feats.filter(f => f.k === k).length : 0;
   const L = [`【ボールの場所の答え合わせ】${APP_VERSION}`, `${r.date || ''} ${r.course || ''}`, G && G.state === 'ok' ? `コースの形：グリーン${c('green')} フェアウェイ${c('fairway')} バンカー${c('bunker')} 池${c('water')} 林${c('wood')} ホールの線${c('hole')} OBの線${c('ob')}（${G.from}）` : `コースの形：${G ? G.state : 'なし'}`];
+  L.push(`見分け方：形→カップの周り${MV_CUPR}m→航空写真の色（${mvPhotoTxt()}${MVPH.th ? ` しきい値 林${MVPH.th.w}・FW${MVPH.th.f}` : ''}）`);
   const cnt = k => rows.filter(x => x.res === k).length;
   L.push(`合う${cnt('ok')} 近い${cnt('near')} 違う${cnt('ng')} 判定できない${cnt('na')} 対象外${cnt('skip')}`);
   rows.forEach(x => L.push(`${x.hole}番 ${x.k + 1}打 ${x.club} 手:${x.man || '−'} 地図:${x.auto} ${(MV_RES[x.res] || [''])[0]}${x.why ? '（' + x.why + '）' : ''}${x.bad ? '［打数とオン数が合わないホール］' : ''}`));
@@ -6543,8 +6699,8 @@ function mvDistRender() {
   sum += '</div>';
   const circN = rows.filter(x => x.base === 'circle').length;
   const G = mvDistSvg(rows, Dt.trouble, tee
-    ? { band: rows.some(x => x.how === 'band') || !rows.length, upTxt: circN ? '基準の向き（円・狙い目ではない）' : '基準の向き（ティー→カップ・暫定）', origin: 'ティー', minF: 200 * 0.9144 }
-    : { band: false, upTxt: circN === rows.length && rows.length ? '基準の向き（円・狙い目ではない）' : (circN ? 'カップ（ティーショットは円の向き）' : 'カップの向き'), origin: '打った所', minF: 0 });
+    ? { band: rows.some(x => x.how === 'band') || !rows.length, upTxt: circN ? '基準の向き（フェアウェイの向きの目安）' : '基準の向き（ティー→カップ・暫定）', origin: 'ティー', minF: 200 * 0.9144 }
+    : { band: false, upTxt: circN === rows.length && rows.length ? '基準の向き（フェアウェイの向きの目安）' : (circN ? 'カップ（ティーショットはフェアウェイの向きの目安）' : 'カップの向き'), origin: '打った所', minF: 0 });
   h += sum + `<div class="mv-stage mv-dstage"><div class="mv-dsvg">${G.svg}</div></div>`;
   h += `<div class="mv-legend"><span><i style="background:#5aa9ff"></i>A・B</span><span><i style="background:#fff"></i>C</span><span><i style="background:#ff6b5e"></i>D・E</span><span><i style="background:#b8c2bb"></i>評価なし</span><span class="mv-l2">丸の中の数字はホールの番号。点を押すと数字が出ます${G.out ? `。点線の丸（${G.out}）は図の外にあるので端に寄せています` : ''}</span></div>`;
   // 一覧
@@ -6552,7 +6708,7 @@ function mvDistRender() {
     h += `<div class="mv-dtbl"><div class="mv-dr mv-drh"><span>${all ? '日・番' : '番'}</span><span>番手</span><span>前へ</span><span>左右</span><span>${tee ? '分け' : '残り'}</span><span>基準</span></div>`;
     rows.forEach((x, i) => {
       h += `<div class="mv-dr${i === MAPV.dsel ? ' on' : ''}" onclick="mvDsel(${i})"><span>${mvEsc(x.tag)}</span><span>${mvEsc(x.s.club || '−')}${tee ? '' : `<small>${x.k + 1}打目</small>`}</span><span>${Math.round(mvYd(x.f))}Y</span><span>${mvLR(x.l)}</span>` +
-        `<span>${tee ? x.cls + `<small>${x.how === 'fw' ? 'FWの幅' : '±15m'}</small>` : Math.round(mvYd(x.rem)) + 'Y'}</span><span>${x.base === 'circle' ? '円' : x.base === 'cup' ? 'カップ' : 'カップ<small>暫定</small>'}</span></div>`;
+        `<span>${tee ? x.cls + `<small>${x.how === 'fw' ? 'FWの幅' : '±15m'}</small>` : Math.round(mvYd(x.rem)) + 'Y'}</span><span>${x.base === 'circle' ? '目安' : x.base === 'cup' ? 'カップ' : 'カップ<small>暫定</small>'}</span></div>`;
     });
     h += '</div>';
   } else h += `<div class="mv-empty">${tee ? 'この範囲には、止まった所が分かるティーショットがありません。' : 'この番手で、止まった所が分かる打がありません。'}</div>`;
@@ -6560,10 +6716,10 @@ function mvDistRender() {
   const ex = [];
   if (tee) {
     ex.push('点は、PAR4・5の1打目の後に、次の打で番手を押した位置（実測）です。');
-    ex.push('上の向き（基準）は、ホール別メモにある楽天GORAアプリの円の最初の位置への向きです（狙い目ではない。12/13 上葉さん「A」）。円のないホール（ホール別メモのないコース）は、ティー→カップの向きで「暫定」です。円の角度はアプリの旗のグリーンで測った値なので、グリーンが2つのコースで別のグリーンを使った日は、少しずれることがあります。');
+    ex.push('上の向き（基準）は、ホールごとのフェアウェイの向きの目安です（ホール別メモの数字。楽天GORAアプリの地図から。12/13 上葉さん「A」）。目安のないホール（ホール別メモのないコース）は、ティー→カップの向きで「暫定」です。グリーンが2つのコースで別のグリーンを使った日は、少しずれることがあります。');
     ex.push('左・中・右は、コースの形にフェアウェイがあるときはその距離でのフェアウェイの幅で、ないときは基準の線から±15m（幅は仮）で分けています。');
   } else {
-    ex.push('打った所→カップの向きを上にして重ねた図です。ティーショット（PAR4・5でホール別メモの円があるホール）は、円の向きを上にしています。');
+    ex.push('打った所→カップの向きを上にして重ねた図です。ティーショット（PAR4・5でホール別メモの目安があるホール）は、フェアウェイの向きの目安を上にしています。');
     ex.push('前へは上の向きに進んだ距離、左右は上の向きからのずれ、残りは打つ前のカップまでのまっすぐの距離です。点は次の打で番手を押した位置（実測）です。');
   }
   ex.push('OB・池の球は止まった所が記録にないので点にせず、数だけを出しています（左右は打ち出し方向の記録）。');
@@ -6580,17 +6736,18 @@ function mvList(h, B) {
   const shots = mvShotsOf(h), res = h.result || {};
   let t = '<div class="mv-list">';
   shots.forEach((s, k) => {
-    const yd = mvIsTrouble(s) ? '不明' : (s.dist && (s.distSrc === 'gps' || s.distSrc === 'manual')) ? `${s.dist}Y${s.distSrc === 'manual' ? '（手）' : ''}` : '−';
+    const cupX = !!(B && B.cupBad && s.land === 'グリーンオン');   // v19d：カップの位置がおかしいので距離を出さない
+    const yd = mvIsTrouble(s) ? '不明' : cupX ? '−' : (s.dist && (s.distSrc === 'gps' || s.distSrc === 'manual')) ? `${s.dist}Y${s.distSrc === 'manual' ? '（手）' : ''}` : '−';
     const pen = s.penalty && s.penalty.strokes ? `　${mvEsc(s.penalty.type)}` : '';
     const nopos = s.pos ? '' : '<span class="mv-np">位置なし</span>';
-    t += `<div class="mv-row${MAPV.sel === k ? ' on' : ''}" data-k="${k}" onclick="mvSel(${k})"><span class="mv-n" style="background:${mvColor(s.eval)}">${k + 1}</span><span class="mv-c">${mvEsc(s.club || '−')}</span><span class="mv-y">${yd}</span><span class="mv-e">${mvEsc(s.eval || '')}</span><span class="mv-l">${mvEsc(s.land || '')}${s.land === 'グリーンオン' && s.distSrc === 'gps' ? '（カップまで）' : ''}${pen}</span>${nopos}</div>`;
+    t += `<div class="mv-row${MAPV.sel === k ? ' on' : ''}" data-k="${k}" onclick="mvSel(${k})"><span class="mv-n" style="background:${mvColor(s.eval)}">${k + 1}</span><span class="mv-c">${mvEsc(s.club || '−')}</span><span class="mv-y">${yd}</span><span class="mv-e">${mvEsc(s.eval || '')}</span><span class="mv-l">${mvEsc(s.land || '')}${cupX ? '（カップの位置が使えないので距離なし）' : s.land === 'グリーンオン' && s.distSrc === 'gps' ? '（カップまで）' : ''}${pen}</span>${nopos}</div>`;
   });
   const putt = parseInt(res.putt);
   if (res.score) {
     const d = (res.puttDetails || []).map(p => p && p.d ? p.d + '歩' : '').filter(Boolean);
-    const p1 = B && B.P1 ? `（1パット目 ${B.P1.steps}歩・およそ${B.P1.m.toFixed(1)}m・推定の位置）` : (putt > 0 ? '（歩数の記録なし）' : '');
-    const can = B && B.C;
-    t += `<div class="mv-row mv-putt${MAPV.sel === 'putt' ? ' on' : ''}" data-k="putt"${can ? ' onclick="mvPutt()"' : ''}>パット ${isNaN(putt) ? '−' : putt}${p1}${d.length > 1 ? '　歩数 ' + d.join('・') : ''}${can ? '<span class="mv-zoom">グリーンに近づく ›</span>' : ''}</div>`;
+    const p1 = '';   // v19d：パットは数だけ（12/14「3A」）
+    const can = false;
+    t += `<div class="mv-row mv-putt${MAPV.sel === 'putt' ? ' on' : ''}" data-k="putt"${can ? ' onclick="mvPutt()"' : ''}>パット ${isNaN(putt) ? '−' : putt}${p1}${d.length ? '　歩数 ' + d.join('・') : ''}${can ? '<span class="mv-zoom">グリーンに近づく ›</span>' : ''}</div>`;
     t += `<div class="mv-row mv-sum">${res.score}打（オン${res.on || 0}・パット${res.putt || 0}${res.penalty ? '・罰打' + res.penalty : ''}）</div>`;
   }
   return t + '</div>';
