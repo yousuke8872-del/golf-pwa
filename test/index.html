@@ -536,6 +536,105 @@ input[type=date],input[type=time]{color-scheme:light}
 .mwind{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .mw{border:1px solid var(--bd);background:var(--surf);border-radius:9px;padding:9px 2px;text-align:center;font-size:12px;cursor:pointer}
 .mw.on{background:var(--g);border-color:var(--g);color:#fff;font-weight:700}
+/* v20a 2026/12/14 Claude：1ホール1画面の入力（上葉さんの案、12/14「1 Ａ」） */
+.h1-info{padding:6px 14px;font-size:13px;color:var(--mt);background:var(--surf);border-bottom:.5px solid var(--bd);flex-shrink:0;display:flex;align-items:center;gap:8px;cursor:pointer}
+.h1-info .h1-ed{color:var(--g)}
+.h1-info .h1-done{margin-left:auto;font-size:12px;font-weight:700;color:var(--gd);background:var(--gl);border-radius:999px;padding:2px 9px}
+#h1-ttl{cursor:pointer}
+.h1-body{padding:10px 10px;padding-bottom:max(24px,var(--safe-bot))}
+.h1-band{border-radius:12px;padding:8px 12px;margin-bottom:8px;font-size:14px;font-weight:700;line-height:1.45}
+.h1-band span{display:block;font-size:11.5px;font-weight:500;opacity:.85}
+.h1-band.ng{background:#fde7e6;border:1.5px solid #eab5b2;color:#b52d32;cursor:pointer}
+.h1-band.wn{background:#FFF6E0;border:1.5px solid #ecd197;color:#7a5200}
+.h1-bb{display:flex;gap:8px;margin-top:6px}
+.h1-bb button{flex:1;border:1px solid #d9c38e;background:#fff;border-radius:9px;padding:8px 4px;font-size:13px;font-family:inherit;color:var(--tx)}
+.h1-head,.h1-row{display:grid;grid-template-columns:74px 1fr 62px 48px 64px 46px;align-items:stretch}
+.h1-head{font-size:11px;font-weight:700;color:var(--mt);background:#e9f0ea;border-radius:10px;padding:5px 0;margin-bottom:6px;text-align:center}
+.h1-row{min-height:54px;background:var(--surf);border:1.5px solid #dfe5e0;border-radius:13px;margin-top:6px;overflow:hidden}
+.h1-row.ps{border-color:#b6d3ae;background:#f6fbf3}
+.h1-row.locked{background:#e4f2df;border-color:#a9cda1}
+.h1-c{display:flex;align-items:center;justify-content:center;text-align:center;font-size:17px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:pointer;position:relative;min-width:0}
+.h1-c i{font-style:normal;color:#b9c1bb;font-size:15px}
+.h1-c b{font-weight:800}
+.h1-c.off{cursor:default}
+.h1-dir{touch-action:none;font-size:15px;font-weight:700}
+.h1-c .ev{font-size:18px}
+.h1-c .eA{color:#3B6D11}.h1-c .eB{color:#0C447C}.h1-c .eC{color:#633806}.h1-c .eD{color:#a0451f}.h1-c .eE{color:#b52d32}
+.h1-c .sh{font-size:12px;font-weight:700;color:var(--gd)}
+.h1-lab{flex-direction:column;background:#eef1ee;margin:4px;border-radius:10px;font-size:13px;font-weight:700;line-height:1.2;color:#45564c}
+.h1-lab small{font-size:10px;font-weight:700;color:#8A5A00}
+.h1-row.ps .h1-lab{background:#cfe8c3;color:#1f4f33}
+.h1-row.locked .h1-lab{background:#a9d49a;color:#163b26}
+.h1-lab.cap{animation:h1pulse 1s infinite}
+@keyframes h1pulse{50%{background:#fff3c4}}
+.h1-tag{position:absolute;top:-2px;right:-4px;background:#c43b3b;color:#fff;font-size:10px;font-weight:800;border-radius:6px;padding:1px 5px;line-height:1.4}
+.h1-tag.pend{background:#fff;color:#c43b3b;border:1.5px solid #c43b3b}
+.h1-lk span{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:800}
+.h1-lk .lk-off{border:2px solid #cfd6d0;color:#cfd6d0}
+.h1-lk .lk-off.rdy{border-color:var(--g);color:var(--g)}
+.h1-lk .lk-on{background:#237147;color:#fff}
+.h1-sub{font-size:12px;color:var(--mt);padding:3px 10px 3px 84px;margin-top:2px;cursor:pointer;line-height:1.4}
+.h1-sub.pen{color:#b52d32;font-weight:700}
+.h1-sub.pen b{background:#fff0ed;border:1px solid #efc1b8;border-radius:6px;padding:0 6px;margin-left:4px}
+.h1-sub.pend{text-decoration:underline dotted}
+.h1-sub.need{color:#8A5A00;font-weight:700}
+.h1-sub.prov{padding-left:10px;color:#8A5A00;font-weight:700;display:flex;align-items:center;gap:6px;cursor:default}
+.h1-sub.prov button{border:1px solid #e3c88a;background:#fff;border-radius:8px;padding:6px 10px;font-size:13px;font-family:inherit}
+.h1-add{display:flex;align-items:center;gap:10px;margin:10px 0 6px;font-size:13px;color:var(--mt)}
+.h1-add button{width:54px;height:40px;border:1.5px solid #b8c8bc;background:#fff;border-radius:11px;font-size:22px;color:var(--gd);font-family:inherit}
+.h1-on{margin-top:6px}
+.h1-foot{font-size:12px;color:var(--mt);margin-top:6px;line-height:1.9}
+.h1-foot button{border:1px solid var(--bd);background:var(--surf);border-radius:999px;padding:4px 10px;font-size:12px;font-family:inherit;color:var(--tx)}
+.h1-foot a{color:var(--g);text-decoration:underline;cursor:pointer}
+/* 長押しの輪 */
+#h1-ring{position:fixed;width:64px;height:64px;margin:-100px 0 0 -32px;pointer-events:none;z-index:10001;display:none}
+#h1-ring svg{width:64px;height:64px;transform:rotate(-90deg)}
+#h1-ring .bg{fill:rgba(255,255,255,.95);stroke:#dfe6e0;stroke-width:6}
+#h1-ring .fg{fill:none;stroke:var(--g);stroke-width:6;stroke-dasharray:163.4;stroke-linecap:round}
+#h1-ring.cancel .fg{stroke:var(--red)}
+#h1-ring.unlock .fg{stroke:var(--amber)}
+#h1-ring span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--tx)}
+/* 回転盤 */
+.h1-wt{font-size:16px;font-weight:700;text-align:center}
+.h1-wn{font-size:12.5px;color:var(--mt);text-align:center;min-height:18px;margin-top:2px}
+.h1-wheel{position:relative;height:220px;margin:8px auto 12px;max-width:260px}
+.h1-wl{position:relative;height:220px;overflow-y:scroll;scroll-snap-type:y mandatory;-webkit-overflow-scrolling:touch;padding:88px 0;scrollbar-width:none;-webkit-mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent);mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent)}
+.h1-wl::-webkit-scrollbar{display:none}
+.h1-wi{height:44px;scroll-snap-align:center;display:flex;align-items:center;justify-content:center;gap:10px;font-size:20px;color:#9aa39d;cursor:pointer;user-select:none;-webkit-user-select:none}
+.h1-wi span{min-width:56px;text-align:right}
+.h1-wi small{font-size:12px;color:var(--mt);min-width:52px;text-align:left}
+.h1-wi.on{color:var(--tx);font-weight:800;font-size:25px}
+.h1-wband{position:absolute;left:0;right:0;top:88px;height:44px;background:var(--gl);border:1.5px solid var(--g);border-radius:12px;pointer-events:none}
+.h1-wbtn{display:flex;gap:8px}
+.h1-wbtn .btn{flex:1}
+/* 方向の十字 */
+#h1-cross{position:fixed;inset:0;z-index:10000}
+.h1-xbg{position:absolute;inset:0;background:rgba(0,0,0,.28)}
+.h1-x{position:absolute;width:0;height:0}
+.h1-x button{position:absolute;width:86px;height:58px;margin:-29px 0 0 -43px;border-radius:14px;border:1.5px solid #94b79a;background:#e6f1e4;font-family:inherit;font-size:14px;font-weight:700;color:var(--tx);line-height:1.15;transition:transform .08s}
+.h1-x .u{left:0;top:-72px}.h1-x .l{left:-94px;top:0}.h1-x .r{left:94px;top:0}
+.h1-x .d{left:0;top:72px;background:#fde7e6;border-color:#e1aaa5;color:#b52d32}
+.h1-x .d small{display:block;font-size:10px;font-weight:500}
+.h1-x button.hi{background:var(--g);color:#fff;border-color:var(--g);transform:scale(1.08)}
+.h1-x .d.hi{background:#c43b3b;border-color:#c43b3b}
+.h1-x .ctr{position:absolute;left:-34px;top:-11px;width:68px;text-align:center;font-size:11px;font-weight:700;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.5)}
+/* 下から出す小窓の中身 */
+.h1-tgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.h1-tgrid button,.h1-pg button{border:1.5px solid var(--bd);background:var(--surf);border-radius:11px;padding:13px 2px;font-size:14px;font-weight:700;font-family:inherit;color:var(--tx)}
+.h1-tgrid button{border-color:#e1aaa5;background:#fff5f3;color:#b52d32;font-size:13px}
+.h1-tgrid button.on,.h1-pg button.on{outline:3px solid var(--g);outline-offset:1px}
+.h1-pg{display:grid;gap:6px;margin-bottom:10px}
+.h1-pg.g5{grid-template-columns:repeat(5,1fr)}
+.h1-pg.g2{grid-template-columns:1fr 1fr}
+.h1-pg .fw{background:#dff0cf;border-color:#a9cf8c}
+.h1-pg .rf{background:#eef6e6;border-color:#c5dcb3}
+.h1-pg .wd{background:#e1e8dc;border-color:#b3c2aa;color:#2f4a2b}
+.h1-pg .gn{background:#eaf6ef;border-color:#a8d6bd}
+.h1-pg.near .gn{border-color:var(--g);border-width:2px}
+.h1-pg .bk{background:#f6ecd2;border-color:#dcc89a}
+.h1-pg .tr{background:#fff0ed;border-color:#e1aaa5;color:#b52d32}
+.h1-tdir{margin-bottom:4px}
+.h1-sheet .ctit{margin:10px 0 6px}
 </style>
 </head>
 <body>
@@ -581,6 +680,10 @@ input[type=date],input[type=time]{color-scheme:light}
         <span>位置で飛距離を出す（番手を押した瞬間に位置を記録する）</span>
       </label>
       <div style="font-size:12px;color:var(--mt);margin-top:6px;line-height:1.6">切ると、前と同じく飛距離と残りヤードを手で入れる形になります。</div>
+      <div class="ctit" style="margin-top:14px">入力の形（v20a）</div>
+      <div class="tgrp" id="set-input"><div class="tp" data-v="h1" onclick="pick(this)">1ホール1画面</div><div class="tp" data-v="old" onclick="pick(this)">今までの形</div></div>
+      <div class="ctit" style="margin-top:10px">回転盤と十字の開き方（1ホール1画面）</div>
+      <div class="tgrp" id="set-wheel"><div class="tp" data-v="A" onclick="pick(this)">A 長押しで開く</div><div class="tp" data-v="B" onclick="pick(this)">B タップで開く</div></div>
     </div>
     <button class="btn btn-p" onclick="saveSettings()">設定を保存</button>
 
@@ -780,7 +883,7 @@ input[type=date],input[type=time]{color-scheme:light}
 
 <div id="s-shots" class="screen">
   <div class="hdr">
-    <button class="back-btn" onclick="back('s-holes')">← 戻る</button>
+    <button class="back-btn" onclick="h1ShotsBack()">← 戻る</button>
     <h1 id="shots-ttl">1H</h1>
     <button class="hdr-btn" onclick="openAdd()">＋ 追加</button>
   </div>
@@ -794,6 +897,33 @@ input[type=date],input[type=time]{color-scheme:light}
     <button class="btn btn-p" style="flex:1" onclick="go('s-result')">ホール終了 →</button>
   </div>
 </div>
+
+<!-- v20a 2026/12/14 Claude：1ホール1画面の入力（上葉さんの案。12/14「1 Ａ」） -->
+<div id="s-h1" class="screen">
+  <div class="hdr">
+    <button class="back-btn" onclick="back('s-holes')">← 一覧</button>
+    <h1 id="h1-ttl" onclick="h1EditHole()">1番　PAR4</h1>
+    <span id="h1-badge" class="gps-badge">GPS</span>
+  </div>
+  <div class="h1-info" id="h1-info" onclick="h1EditHole()"></div>
+  <div class="body h1-body" id="h1-body">
+    <div id="h1-bands"></div>
+    <div class="h1-head"><span>打</span><span>番手</span><span>方向</span><span>評価</span><span>球筋</span><span>確定</span></div>
+    <div id="h1-rows"></div>
+    <div class="h1-add"><button onclick="h1AddRow()">＋</button><span>打を足す</span><button id="h1-minus" onclick="h1DelRow()" style="display:none">−</button></div>
+    <button class="btn btn-p h1-on" onclick="h1GreenOn(false)">グリーンオン</button>
+    <div class="gps-sub" style="margin-top:8px">
+      <button onclick="h1Prov()">暫定球を打つ</button>
+      <button onclick="h1GreenOn(true)">カップイン</button>
+      <button onclick="h1Finish()">ホール終了</button>
+    </div>
+    <div class="h1-foot">
+      回転盤の開き方：<button id="h1-wmode" onclick="h1ToggleWheel()">A 長押しで開く</button><br>
+      <a onclick="go('s-shots')">1打ごとの詳しい入力（ライ・ショット結果・弾道・メモ）</a>
+    </div>
+  </div>
+</div>
+<div class="penalty-overlay" id="h1-ov"></div>
 
 <div id="s-add-shot" class="screen">
   <div class="hdr">
@@ -1010,8 +1140,9 @@ input[type=date],input[type=time]{color-scheme:light}
       <input type="text" id="more-hmemo" placeholder="ぬかるみ、セッティングが厳しい など" oninput="moreHoleMemo(this.value)" style="margin-bottom:0">
     </div>
     <div class="dual-action vertical" id="std-actions">
-      <button class="btn btn-p" onclick="saveShotAndContinue()">＋ 次のショット</button>
-      <button class="btn btn-g" onclick="saveShotAndFinish()">🏁 ホール終了</button>
+      <button class="btn btn-p" id="std-next" onclick="saveShotAndContinue()">＋ 次のショット</button>
+      <button class="btn btn-g" id="std-fin" onclick="saveShotAndFinish()">🏁 ホール終了</button>
+      <button class="btn btn-p" id="std-back" style="display:none" onclick="h1SaveBack()">保存して戻る</button>
     </div>
     <div id="gps-actions" style="display:none">
       <div class="gps-more-tgl" id="gps-more-tgl" onclick="gpsToggleMore()">＋ もっと（風向き・ライ・ショット結果・弾道・メモ）</div>
@@ -1032,7 +1163,7 @@ input[type=date],input[type=time]{color-scheme:light}
 
 <div id="s-cup" class="screen">
   <div class="hdr">
-    <button class="back-btn" onclick="back('s-shots')">← 戻る</button>
+    <button class="back-btn" onclick="h1BackToShots()">← 戻る</button>
     <h1 id="cup-ttl">カップの位置</h1>
   </div>
   <div class="body">
@@ -1046,7 +1177,7 @@ input[type=date],input[type=time]{color-scheme:light}
 </div>
 <div id="s-result" class="screen">
   <div class="hdr">
-    <button class="back-btn" onclick="back('s-shots')">← 戻る</button>
+    <button class="back-btn" onclick="h1BackToShots()">← 戻る</button>
     <h1 id="result-ttl">1H 結果入力</h1>
   </div>
   <div class="body">
@@ -1882,7 +2013,7 @@ const FUKUOKA = [
 // ========== STATE ==========
 const KEY = 'golf3test';
 const IS_TEST = true;
-const APP_VERSION = 'v19d';
+const APP_VERSION = 'v20a';
 const TRASH_DAYS = 30;
 let D = {
   rounds: [],
@@ -1957,7 +2088,8 @@ function showScreen(id) {
 function go(id) { showScreen(id); }
 function back(id) { showScreen(id); }
 function onScreen(id) {
-  try { if((id==='s-add-shot' || id==='s-cup') && gpsOn()) geoStart(); else geoStop(); } catch(e) {}
+  try { if((id==='s-add-shot' || id==='s-cup' || id==='s-h1') && gpsOn()) geoStart(); else geoStop(); } catch(e) {}
+  if(id==='s-h1') { try { h1Close(); h1CrossClose(); } catch(e) {} h1Render(); }
   if(id==='s-home') { D._backfill = false; renderHome(); }
   if(id==='s-quick') renderQuick();
   if(id==='s-holes') renderHoles();
@@ -2031,6 +2163,8 @@ function renderSettings() {
   ).join('');
   renderSavedPlayers();
   if($('set-gps')) $('set-gps').checked = D.settings.gpsMode !== false;
+  document.querySelectorAll('#set-input .tp').forEach(b => b.classList.toggle('on', b.dataset.v === (h1Mode() ? 'h1' : 'old')));
+  document.querySelectorAll('#set-wheel .tp').forEach(b => b.classList.toggle('on', b.dataset.v === h1WheelMode()));
 }
 function toggleClub(el) { el.classList.toggle('on'); }
 function addSavedPlayer() {
@@ -2053,6 +2187,8 @@ function removeSavedPlayer(i) {
 function saveSettings() {
   D.settings.clubs = [...document.querySelectorAll('#club-setting-grid .cg-btn.on')].map(b => b.textContent);
   if($('set-gps')) D.settings.gpsMode = $('set-gps').checked;
+  const im = document.querySelector('#set-input .tp.on'); if(im) D.settings.inputMode = im.dataset.v;
+  const wm = document.querySelector('#set-wheel .tp.on'); if(wm) D.settings.wheelOpen = wm.dataset.v;
   sv();
   back('s-home');
 }
@@ -2902,7 +3038,7 @@ function openHole(i) {
     D.hi = i;
     const h = hole();
     if(!h) { alert('ホール情報が見つかりません (index=' + i + ')'); return; }
-    if(typeof gpsOn === 'function' && gpsOn()) { enterHoleDirect(); return; }
+    if(h1Mode() || (typeof gpsOn === 'function' && gpsOn())) { enterHoleDirect(); return; }   // v20a：1ホール1画面のときは設定の画面を通らない
 
     // CSS状態を完全リセット
     document.querySelectorAll('.screen').forEach(s => s.classList.remove('active','left'));
@@ -2962,6 +3098,7 @@ function startHole() {
 
 function renderShots() {
   const h = hole(); if(!h) return;
+  try { h1EditButtons(false); } catch(e) {}
   $('shots-ttl').textContent = `${h.num}H · Par${h.par}`;
   $('shots-info').textContent = `${h.dist?h.dist+'Y · ':''}風: ${h.wind||'無風'}${h.memo?' · '+h.memo:''}`;
   if(!h.shots.length) {
@@ -3221,6 +3358,7 @@ function openAdd() {
   updateShapeCardVisibility('');
   $('add-ttl').textContent = `${h.num}H · ${h.shots.length+1}打目`;
   try { gpsPrepare(false); } catch(e) { console.error(e); }
+  try { h1EditButtons(false); } catch(e) {}
   setTimeout(() => { const body = document.querySelector('#s-add-shot .body'); if(body) body.scrollTop = 0; }, 50);
   go('s-add-shot');
 }
@@ -3285,6 +3423,7 @@ function editShot(i) {
   updateShapeCardVisibility(s.club || '');
   $('add-ttl').textContent = `${h.num}H · ${i+1}打目（編集）`;
   try { gpsPrepare(true); } catch(e) { console.error(e); }
+  try { h1EditButtons(true); } catch(e) {}
   setTimeout(() => { const body = document.querySelector('#s-add-shot .body'); if(body) body.scrollTop = 0; }, 50);
   go('s-add-shot');
 }
@@ -3323,7 +3462,8 @@ function _saveShotCore() {
   }
   if(D.editing!==null) {
     const old = h.shots[D.editing];
-    ['pos','prov','distSrc'].forEach(k => { if(old[k] !== undefined) shot[k] = old[k]; });
+    ['pos','prov','distSrc','locked','trouble','landSide'].forEach(k => { if(old[k] !== undefined) shot[k] = old[k]; });
+    if(shot.trouble && !['OB','池ポチャ','ペナルティ'].includes(shot.land)) delete shot.trouble;   // v20a
     shot.penalty = h.shots[D.editing].penalty || null;
     // 編集時：既存のdistを保持（グリーンオン以外）
     if(land !== 'グリーンオン') {
@@ -3436,6 +3576,14 @@ function showPenaltyDialog(shot, shotIdx, nextAction) {
 }
 
 function applyPenalty(shotIdx, label, penalty) {
+  if(_pendingPenaltyAction === 'h1') {   // v20a：1ホール1画面から
+    const hh = hole();
+    if(hh && hh.shots[shotIdx]) { hh.shots[shotIdx].penalty = { type: label, strokes: penalty }; sv(); }
+    $('penalty-overlay').classList.remove('show');
+    _pendingPenaltyAction = 'back';
+    try { h1AfterPen(shotIdx); } catch(e) { console.error(e); }
+    return;
+  }
   if(_pendingPenaltyAction === 'gpsplace') {
     const hh = hole();
     if(hh && hh.shots[shotIdx]) { hh.shots[shotIdx].penalty = { type: label, strokes: penalty }; sv(); }
@@ -3471,6 +3619,7 @@ function applyPenalty(shotIdx, label, penalty) {
 }
 function dismissPenalty() {
   $('penalty-overlay').classList.remove('show');
+  if(_pendingPenaltyAction === 'h1') { _pendingPenaltyAction = 'back'; const f = H1.after; H1.after = null; try { h1Render(); if (f) f(); } catch(e) {} return; }
   if(_pendingPenaltyAction === 'gpsplace') { _pendingPenaltyAction = 'back'; try { gpsRefresh(); gpsHints(true); } catch(e) {} return; }
   if(_pendingPenaltyAction === 'stay') { _pendingPenaltyAction = 'back'; return; }
   // 「あとで決める」を選んだ場合：保存はされている、次アクションも実行
@@ -4925,7 +5074,7 @@ function geoBest(ms) {
   return near.reduce((a, b) => score(b) < score(a) ? b : a);
 }
 function geoBadge() {
-  const el = $('gps-badge'); if (!el) return;
+  const els = [$('gps-badge'), $('h1-badge')].filter(Boolean); if (!els.length) return;
   let cls = '', txt = '';
   if (!navigator.geolocation) { cls = 'ng'; txt = '位置が使えません'; }
   else if (GEO.err && GEO.err.code === 1) { cls = 'ng'; txt = '位置の許可がありません'; }
@@ -4934,13 +5083,13 @@ function geoBadge() {
     if (!b) { txt = '📍 測っています…'; }
     else { const a = Math.round(b.acc); cls = a <= 10 ? 'ok' : a <= 20 ? 'mid' : 'ng'; txt = 'GPS ±' + a + 'm'; }
   }
-  el.className = 'gps-badge' + (cls ? ' ' + cls : ''); el.textContent = txt;
+  els.forEach(el => { el.className = 'gps-badge' + (cls ? ' ' + cls : ''); el.textContent = txt; });
 }
 document.addEventListener('visibilitychange', () => {
   try {
     if (document.hidden) { geoStop(); return; }
     const cur = document.querySelector('.screen.active');
-    if (cur && (cur.id === 's-add-shot' || cur.id === 's-cup') && gpsOn()) geoStart();
+    if (cur && (cur.id === 's-add-shot' || cur.id === 's-cup' || cur.id === 's-h1') && gpsOn()) geoStart();
   } catch (e) {}
 });
 function gToast(msg) {
@@ -5103,6 +5252,7 @@ function enterHoleDirect() {
   $('shots-info').textContent = `${h.dist ? h.dist + 'Y · ' : ''}風: ${h.wind || '無風'}${h.memo ? ' · ' + h.memo : ''}`;
   $('result-ttl').textContent = `${h.num}H 結果入力`;
   $('hole-prog').style.width = Math.round((D.hi + 1) / r.holes.length * 100) + '%';
+  if (h1Mode()) { H1.warn = null; go('s-h1'); return; }   // v20a
   if (h.shots.length === 0 && !h.result) openAdd(); else go('s-shots');
 }
 function gpsEditHole() {
@@ -5439,11 +5589,18 @@ function cupDone(useTap) {
     if (!CUP.tap) { gToast('カップのあった所を、写真の上で押してください'); return; }
     h.cup = { lat: CUP.tap.lat, lng: CUP.tap.lng, src: 'tap' };
   } else {
-    let p = CUP.green ? CUP.green.cen : (CUP.here || CUP.last);
+    let p = CUP.green ? CUP.green.cen : null;
     // v19d：押さずに終えたとき、今いる所が最後に打った所からその番手ではありえないほど離れていたら（次のティーなど）、カップの位置を残さない（12/14「1A」）
-    if (p && !CUP.green && CUP.here && CUP.last) {
-      const sh = h.shots.filter(s => s.pos), L = sh[sh.length - 1], dm = distM(CUP.last, CUP.here);
-      if (dm > 40 && toYd(dm) > clubMaxYd(L && L.club)) { p = null; gToast('今いる所は最後に打った所から離れているので、カップの位置は残しませんでした'); }
+    // v20a：1ホール1画面では、グリーンオンを打った所で押すことがあるので、押さずに進む時の今いる所（パットを終えた所）を先に使い、
+    //   だめなら画面を開いた時の所を使う。最後に打った所から15m以内（カップインのときを除く）は、カップとしない
+    if (!p) {
+      const sh = h.shots.filter(s => s.pos), L = sh[sh.length - 1];
+      const hb = gpsOn() ? geoBest(15000) : null, now = hb ? { lat: hb.lat, lng: hb.lng } : null;
+      const ok = q => { if (!q) return false; if (!CUP.last) return true; const dm = distM(CUP.last, q); if (!CUP.chip && dm < 15) return false; return !(dm > 40 && toYd(dm) > clubMaxYd(L && L.club)); };
+      if (ok(now)) p = now;
+      else if (ok(CUP.here)) p = CUP.here;
+      else if (!now && !CUP.here) p = CUP.last;
+      else gToast('今いる所からはカップの位置が分からないので、カップの位置は残しませんでした');
     }
     h.cup = p ? { lat: +p.lat.toFixed(7), lng: +p.lng.toFixed(7), src: CUP.green ? 'green' : 'last' } : null;
   }
@@ -6752,6 +6909,606 @@ function mvList(h, B) {
   }
   return t + '</div>';
 }
+
+
+// =====================================================================
+// v20a 2026/12/14 Claude：ラウンド中の入力を1ホール1画面にする
+//   （上葉さんの案。AI会議室「ラウンド中の入力を1ホール1画面にする…」。12/14 上葉さん「1 Ａ」、回転盤はA・Bを切り替えて比べる、確定の解除は長押し）
+//   行＝打（ティーショット・2打目…）。列＝打・番手・方向・評価・球筋・確定
+//   ・打のラベルを押すと、その場の位置を記録する。押し直しても変わらない。間違えたときは2秒の長押しで取り消す
+//   ・番手と評価は回転盤（A 長押しで開く／B タップで開く）。番手は残りの距離から見た候補が真ん中に来る
+//   ・方向は十字（上＝真ん中、左、右、下＝トラブル）。指を動かして離すか、開いた所を押す
+//   ・トラブル（OB・池・ペナルティエリア・紛失・アンプレヤブル）と処置（打ち直し・プレイング4など）を分ける。処置は次の打のラベルを押したときに尋ねる
+//   ・止まった所（FW・ラフなど）は、次の打のラベルを押したときに尋ねる（前の打の着地＝次の打の打つ所）
+//   ・確定で鍵をかける（✓を1秒長押しで解除）。入れ忘れは上の帯で知らせる。グリーンオンとホール終了の前にもまとめて知らせる
+//   記録の形は今までと同じ（ホールの shots に1打ずつ）。足した項目は locked（確定）と trouble（トラブルの種類）だけ。
+//   罰打は今までどおり打の penalty に持ち、打の数・番手の集計には入れない（ChatGPTの意見のとおり、打とは別に数える）
+// =====================================================================
+const H1_TROUBLE = { 'OB': 'OB', '池': '池ポチャ', 'ペナルティエリア': 'ペナルティ', '紛失': 'OB', 'アンプレヤブル': 'ペナルティ' };
+const H1_TLANDS = ['OB', '池ポチャ', 'ペナルティ'];
+const H1_MS = { open: 450, unlock: 1000, cancel: 2000 };   // 長押しの長さ（回転盤を開く・確定の解除・位置の取り消し）。試し版で触ってから直す
+var H1 = { warn: null, busy: false, cap: -1, after: null, pthen: null, tthen: null, sup: 0, press: null, cross: null, wait: null, tdir: '', ew: '' };
+
+function h1Mode() { return !(D && D.settings && D.settings.inputMode === 'old'); }
+function h1WheelMode() { return (D && D.settings && D.settings.wheelOpen === 'B') ? 'B' : 'A'; }
+function h1NewShot() { return { club: '', dir: '', eval: '', shape: '', shapes: [], traj: [], misses: [], land: '', lie: 'フラット', remain: 0, dist: 0, memo: '', penalty: null }; }
+function h1HasData(s) { return !!(s && (s.club || s.dir || s.eval || s.land || s.shape)); }
+function h1Trouble(s) {
+  if (!s || !H1_TLANDS.includes(s.land)) return '';
+  if (s.trouble && H1_TROUBLE[s.trouble] === s.land) return s.trouble;
+  return s.land === '池ポチャ' ? '池' : s.land === 'ペナルティ' ? 'ペナルティエリア' : 'OB';
+}
+function h1Short(t) { return { 'ペナルティエリア': 'ペナ', 'アンプレヤブル': 'アンプレ' }[t] || t; }
+function h1Rows(h) { return Math.max((h.par || 4) - 1, h.shots.length, h.h1n || 0, 1); }
+function h1Num(h, i) { let n = 1 + i; for (let j = 0; j < i; j++) { const s = h.shots[j]; if (s && s.penalty) n += s.penalty.strokes || 0; } return n; }
+function h1RowName(h, i) {
+  const s = h.shots[i];
+  if (s && s.prov && s.prov.state === 'pending') return '暫定球';
+  return i === 0 ? 'ティーショット' : h1Num(h, i) + '打目';
+}
+function h1Ensure(i) { const h = hole(); while (h.shots.length <= i) h.shots.push(h1NewShot()); return h.shots[i]; }
+function h1ProvPending(h) { const L = h.shots[h.shots.length - 1]; return !!(L && L.prov && L.prov.state === 'pending'); }
+function h1CanMake(i) {
+  const h = hole();
+  if (i >= h.shots.length && h1ProvPending(h)) { h1ProvAsk(); return false; }
+  return true;
+}
+
+// ---- 画面 ----
+function h1Render() {
+  const r = rnd(), h = r && hole(); if (!h) return;
+  $('h1-ttl').textContent = `${h.num}番　PAR${h.par}`;
+  $('h1-info').innerHTML = `<span>${h.dist ? h.dist + 'Y' : '距離なし'}　風 ${mvEsc(h.wind || '無風')}${h.memo ? '　' + mvEsc(h.memo) : ''}</span><span class="h1-ed">✎</span>` + (h.result ? `<span class="h1-done">保存済み ${h.result.score}打</span>` : '');
+  const N = h1Rows(h);
+  let html = '';
+  for (let i = 0; i < N; i++) html += h1RowHtml(h, i);
+  $('h1-rows').innerHTML = html;
+  const need = Math.max((h.par || 4) - 1, h.shots.length, 1);
+  $('h1-minus').style.display = N > need ? '' : 'none';
+  $('h1-wmode').textContent = h1WheelMode() === 'A' ? 'A 長押しで開く' : 'B タップで開く';
+  $('h1-badge').style.display = gpsOn() ? '' : 'none';
+  h1Bands();
+  geoBadge();
+}
+function h1RowHtml(h, i) {
+  const s = h.shots[i], num = h1Num(h, i), pst = s && s.prov ? s.prov.state : '';
+  const lab = pst === 'pending' ? '暫定球' : (i === 0 ? 'ティー<br>ショット' : num + '打目') + (pst === 'used' ? '<small>暫定球</small>' : '');
+  const tr = s ? h1Trouble(s) : '';
+  const tag = tr ? `<span class="h1-tag${s.penalty ? '' : ' pend'}">${h1Short(tr)}</span>` : '';
+  const cls = !s ? '' : s.locked ? ' locked' : s.pos ? ' ps' : '';
+  const club = s && s.club ? `<b>${mvEsc(s.club)}</b>` : '<i>—</i>';
+  const dir = s && s.dir ? ({ '左': '← 左', '真ん中': '↑ 中', '右': '右 →' }[s.dir] || mvEsc(s.dir)) : '<i>—</i>';
+  const ev = s && s.eval ? `<b class="ev e${s.eval}">${s.eval}</b>` : '<i>C</i>';
+  const dr = !!(s && s.club === 'DR');
+  const sh = dr ? (s.shape ? `<span class="sh">${mvEsc(s.shape)}</span>` : '<i>選ぶ</i>') : '';
+  const lk = s && s.locked ? '<span class="lk-on">✓</span>' : `<span class="lk-off${s && s.club ? ' rdy' : ''}">✓</span>`;
+  let out = `<div class="h1-row${cls}" data-i="${i}">
+    <div class="h1-c h1-lab${H1.cap === i ? ' cap' : ''}" data-a="lab" data-i="${i}">${H1.cap === i ? '測って<br>います' : lab}${tag}</div>
+    <div class="h1-c" data-a="club" data-i="${i}">${club}</div>
+    <div class="h1-c h1-dir" data-a="dir" data-i="${i}">${dir}</div>
+    <div class="h1-c" data-a="eval" data-i="${i}">${ev}</div>
+    <div class="h1-c${dr ? '' : ' off'}" data-a="shape" data-i="${i}">${sh}</div>
+    <div class="h1-c h1-lk" data-a="lock" data-i="${i}">${lk}</div>
+  </div>`;
+  if (!s) return out;
+  if (pst === 'pending' && i === h.shots.length - 1) {
+    out += `<div class="h1-sub prov">最初の球は？<button onclick="h1ProvFound()">あった</button><button onclick="h1ProvLost()">なかった（OB）</button></div>`;
+  } else if (tr) {
+    out += s.penalty
+      ? `<div class="h1-sub pen" onclick="h1SubTap(${i})">${tr}　${mvEsc(s.penalty.type)}${s.penalty.strokes ? `<b>罰 ＋${s.penalty.strokes}</b>` : ''}</div>`
+      : `<div class="h1-sub pen pend" onclick="h1SubTap(${i})">${tr}　処置がまだ（押して選ぶ）</div>`;
+  } else if (s.land) {
+    out += `<div class="h1-sub" onclick="h1SubTap(${i})">→ ${mvEsc(s.land)}${s.dist > 0 ? '　' + s.dist + 'Y' : ''}</div>`;
+  } else if (h.shots[i + 1] && !(h.shots[i + 1].prov && h.shots[i + 1].prov.state === 'pending')) {
+    out += `<div class="h1-sub need" onclick="h1SubTap(${i})">${s.dist > 0 ? s.dist + 'Y　' : ''}止まった所を選ぶ</div>`;
+  }
+  return out;
+}
+function h1SubTap(i) {
+  const h = hole(), s = h.shots[i]; if (!s) return;
+  if (h1Trouble(s)) { if (!s.penalty) h1PenAsk(i); else h1TroubleSheet(i); return; }
+  h1PlaceSheet(i);
+}
+// 入れ忘れの帯
+function h1Bands() {
+  const h = hole(), box = $('h1-bands'); if (!box || !h) return;
+  const out = [];
+  if (H1.warn && h.shots[H1.warn.i] && h.shots[H1.warn.i].pos) {
+    out.push(`<div class="h1-band wn">⚠ ${h1RowName(h, H1.warn.i)}：${H1.warn.msgs.join('／')}<div class="h1-bb"><button onclick="H1.warn=null;h1Bands()">このまま</button><button onclick="h1Retake(${H1.warn.i})">今の位置で取り直す</button></div></div>`);
+  }
+  let lastData = -1;
+  h.shots.forEach((s, j) => { if (s && (s.pos || h1HasData(s))) lastData = j; });
+  const miss = [];
+  for (let j = 0; j < lastData; j++) { const s = h.shots[j]; if (s && !s.locked && !(s.prov && s.prov.state === 'pending')) miss.push(h1RowName(h, j)); }
+  if (miss.length && !h.result) out.push(`<div class="h1-band ng" onclick="gToast('番手と方向を入れて ✓ を押すと確定します')">${miss.join('・')}がまだ<span>確定していません</span></div>`);
+  h.shots.forEach((s, j) => { if (s && h1Trouble(s) && !s.penalty && h.shots[j + 1]) out.push(`<div class="h1-band ng" onclick="h1PenAsk(${j})">${h1RowName(h, j)}の${h1Trouble(s)}の処置がまだ<span>押して選ぶ</span></div>`); });
+  box.innerHTML = out.join('');
+}
+
+// ---- 押す・長押し ----
+function h1Bind() {
+  const box = $('h1-rows'); if (!box || box._b) return; box._b = 1;
+  box.addEventListener('pointerdown', h1Down);
+  box.addEventListener('click', h1Click);
+  box.addEventListener('contextmenu', e => e.preventDefault());
+  document.addEventListener('pointermove', h1Move, { passive: false });
+  document.addEventListener('pointerup', h1Up);
+  document.addEventListener('pointercancel', e => { h1PressStop(); if (H1.cross && H1.cross.live) { H1.cross.live = false; } });
+  const ov = $('h1-ov'); if (ov) ov.addEventListener('click', e => { if (e.target === ov && !h1Guard()) h1Close(); });
+}
+function h1Guard() { return !!(H1.press && H1.press.fired) || Date.now() - H1.sup < 300; }
+function h1Down(e) {
+  const c = e.target.closest('.h1-c'); if (!c) return;
+  const a = c.dataset.a, i = +c.dataset.i, s = hole().shots[i];
+  let ms = 0, kind = '';
+  if (a === 'lab') { if (s && (s.pos || h1HasData(s))) { ms = H1_MS.cancel; kind = 'cancel'; } }
+  else if (a === 'lock') { if (s && s.locked) { ms = H1_MS.unlock; kind = 'unlock'; } }
+  else if (h1WheelMode() === 'A' && !(s && s.locked) && !(a === 'shape' && !(s && s.club === 'DR'))) { ms = H1_MS.open; kind = 'open'; }
+  if (!ms) return;
+  h1PressStop();
+  H1.press = { a, i, kind, ms, t0: performance.now(), x: e.clientX, y: e.clientY, el: c, id: e.pointerId, fired: false, raf: 0 };
+  H1.press.raf = requestAnimationFrame(h1Tick);
+}
+function h1Tick() {
+  const p = H1.press; if (!p || p.fired) return;
+  const f = Math.min(1, (performance.now() - p.t0) / p.ms);
+  if (performance.now() - p.t0 > 120) h1Ring(p.x, p.y, f, p.kind);
+  if (f >= 1) { p.fired = true; h1RingHide(); H1.sup = Date.now(); h1Fire(p); return; }
+  p.raf = requestAnimationFrame(h1Tick);
+}
+function h1Move(e) {
+  const p = H1.press;
+  if (p && !p.fired && e.pointerId === p.id && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 12) h1PressStop();
+  if (H1.cross && H1.cross.live && e.pointerId === H1.cross.id) { e.preventDefault(); h1CrossMove(e); }
+}
+function h1Up(e) {
+  const p = H1.press;
+  if (H1.cross && H1.cross.live && e.pointerId === H1.cross.id) h1CrossUp(e);
+  if (p && p.fired) { H1.sup = Date.now(); H1.press = null; }
+  else if (p) h1PressStop();
+}
+function h1PressStop() { const p = H1.press; if (p) cancelAnimationFrame(p.raf); H1.press = null; h1RingHide(); }
+function h1Ring(x, y, f, kind) {
+  let r = $('h1-ring');
+  if (!r) { r = document.createElement('div'); r.id = 'h1-ring'; r.innerHTML = '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" class="bg"/><circle cx="32" cy="32" r="26" class="fg"/></svg><span></span>'; document.body.appendChild(r); }
+  r.className = kind; r.style.display = 'block'; r.style.left = x + 'px'; r.style.top = y + 'px';
+  r.querySelector('.fg').style.strokeDashoffset = String(163.4 * (1 - f));
+  r.querySelector('span').textContent = kind === 'cancel' ? '取り消し' : kind === 'unlock' ? '解除' : '';
+}
+function h1RingHide() { const r = $('h1-ring'); if (r) r.style.display = 'none'; }
+function h1Fire(p) {
+  const h = hole(), s = h.shots[p.i];
+  if (p.kind === 'cancel') { h1CancelSheet(p.i); return; }
+  if (p.kind === 'unlock') { if (s) { s.locked = false; sv(); h1Render(); gToast(`${h1RowName(h, p.i)}の確定を解除しました`); } return; }
+  h1OpenCell(p.a, p.i, p.el, true, p.id);
+}
+function h1Click(e) {
+  if (h1Guard()) { e.preventDefault(); return; }
+  const c = e.target.closest('.h1-c'); if (!c) return;
+  const a = c.dataset.a, i = +c.dataset.i, s = hole().shots[i];
+  if (a === 'lab') { h1Label(i); return; }
+  if (a === 'lock') { h1Lock(i); return; }
+  if (s && s.locked) { gToast('確定しています。直すときは ✓ を長押し（1秒）'); return; }
+  if (a === 'shape' && !(s && s.club === 'DR')) return;
+  if (h1WheelMode() === 'A') { gToast('長押しで開きます（画面の下で「タップで開く」に切り替えられます）'); return; }
+  h1OpenCell(a, i, c, false);
+}
+function h1OpenCell(a, i, el, live, pid) {
+  if (!h1CanMake(i)) return;
+  if (a === 'club' || a === 'eval') h1Wheel(a, i);
+  else if (a === 'shape') h1ShapeSheet(i, false);
+  else if (a === 'dir') h1Cross(i, el, live, pid);
+}
+
+// ---- 打のラベル：位置を記録 ----
+function h1Label(i) {
+  const h = hole(); let s = h.shots[i];
+  if (s && s.locked) { gToast('確定した打です。直すときは ✓ を長押し（1秒）'); return; }
+  if (s && s.pos) { gToast('位置は記録済みです。間違えたときは、このラベルを長押し（2秒）'); return; }
+  if (!h1CanMake(i)) return;
+  if (H1.busy) return;
+  const n0 = h.shots.length;
+  if (i > n0) gToast(`${h1RowName(h, n0)}を飛ばして、${h1RowName(h, i)}の位置を記録します`);
+  s = h1Ensure(i);
+  if (!gpsOn()) { s.remain = h1RemainCalc(i); sv(); h1Render(); h1Next(i); return; }
+  H1.busy = true; H1.cap = i; h1Render();
+  h1Capture((pos, err) => {
+    H1.busy = false; H1.cap = -1;
+    const hh = hole(), ss = hh && hh.shots[i]; if (!ss) { h1Render(); return; }
+    if (pos) ss.pos = pos; else if (err) gToast(err);
+    h1AfterPos(i); sv(); h1Render();
+    h1Next(i);
+  });
+}
+function h1Capture(cb) {
+  const mk = x => ({ lat: +x.lat.toFixed(7), lng: +x.lng.toFixed(7), acc: Math.round(x.acc), t: x.t });
+  const b = geoBest(10000);
+  if (b) { cb(mk(b)); return; }
+  if (!navigator.geolocation || (GEO.err && GEO.err.code === 1)) { cb(null, '位置が使えません（iPhoneの設定で位置情報を許可すると使えます）'); return; }
+  geoStart();
+  const t0 = Date.now(); clearInterval(H1.wait);
+  H1.wait = setInterval(() => {
+    const bb = geoBest(10000);
+    if (bb) { clearInterval(H1.wait); cb(mk(bb)); }
+    else if (Date.now() - t0 > 10000) { clearInterval(H1.wait); cb(null, '位置が取れませんでした。ラベルを押し直すと、もう一度測ります'); }
+  }, 500);
+}
+// 前の打の飛距離と、この打の残り（目安）
+function h1AfterPos(i) {
+  const h = hole(), s = h.shots[i], p = i > 0 ? h.shots[i - 1] : null;
+  if (p && p.pos && s.pos && !s.prov && !_prevDistShouldHide(p)) { p.dist = toYd(distM(p.pos, s.pos)); p.distSrc = 'gps'; }
+  s.remain = h1RemainCalc(i);
+}
+function h1RemainCalc(i) {
+  const h = hole(), s = h.shots[i];
+  if (i === 0) return h.dist || 0;
+  const p = h.shots[i - 1]; if (!p || !s) return 0;
+  const pt = (p.penalty && p.penalty.type) || '';
+  if (s.prov || /打ち直し/.test(pt)) return p.remain || 0;
+  if (!p.remain) return 0;
+  if (p.pos && s.pos) return Math.max(1, p.remain - toYd(distM(p.pos, s.pos)));
+  if (/プレイング/.test(pt)) return 0;
+  return Math.max(0, p.remain - (p.dist || 0));
+}
+// 位置を記録した後：前の打の処置 → 前の打の止まった所 → 気づき
+function h1Next(i) {
+  const h = hole(), s = h.shots[i], p = i > 0 ? h.shots[i - 1] : null;
+  if (!p || !s || s.prov) { h1Warn(i); return; }
+  if (h1Trouble(p) && !p.penalty) { h1PenAsk(i - 1, () => h1Warn(i)); return; }
+  if (!p.land) { h1PlaceSheet(i - 1, () => h1Warn(i)); return; }   // 確定した打でも、止まった所は後から分かるので尋ねる
+  h1Warn(i);
+}
+function h1Warn(i) {
+  const h = hole(), s = h.shots[i], p = i > 0 ? h.shots[i - 1] : null, msgs = [];
+  if (!s || !s.pos) { H1.warn = null; h1Bands(); return; }
+  const redo = !!(p && p.penalty && /打ち直し|プレイング/.test(p.penalty.type || ''));
+  const pd = p && p.pos ? toYd(distM(p.pos, s.pos)) : 0;
+  if (p && p.pos && !s.prov && !redo && !_prevDistShouldHide(p) && pd < 10) msgs.push(`前の打とほぼ同じ所で記録しました（${pd}Y）`);
+  if (p && p.distSrc === 'gps' && p.dist > 0 && p.club && p.club !== 'PT') {
+    const st = buildClubStats(allShotsForAvg().filter(x => x !== p)).find(c => c.club === p.club);
+    if (st && st.count >= 3 && p.dist > st.avg * 1.4) msgs.push(`前の打（${p.club}）が平均（${st.avg}Y）よりだいぶ長いです（${p.dist}Y）`);
+  }
+  const tee = h.shots[0] && h.shots[0].pos;
+  if (i >= 1 && tee && !redo && !s.prov && toYd(distM(tee, s.pos)) < 15) msgs.push('ティーのすぐ近くです。何打目か確かめてください');
+  if (s.pos.acc > 20) msgs.push(`位置のずれが大きめです（±${s.pos.acc}m）`);
+  H1.warn = msgs.length ? { i, msgs } : null;
+  h1Bands();
+}
+function h1Retake(i) {
+  const h = hole(), s = h.shots[i]; if (!s || s.locked) return;
+  H1.warn = null; delete s.pos;
+  const lim = Date.now() - 2500; GEO.buf = GEO.buf.filter(x => x.t >= lim);
+  sv(); h1Label(i);
+}
+// ラベルの長押し（2秒）：取り消し
+function h1CancelSheet(i) {
+  const h = hole(), s = h.shots[i]; if (!s) return;
+  if (s.locked) { gToast('確定した打です。先に ✓ を長押しして解除してください'); return; }
+  const last = i === h.shots.length - 1;
+  h1Sheet(`<h3>${h1RowName(h, i)}の取り消し</h3><div class="pdesc">間違えて押したときに使います。</div>
+    ${s.pos ? `<div class="penalty-opt" onclick="h1DropPos(${i})"><div class="pt">位置だけ取り消す</div><div class="pd">番手などは残します。ラベルを押し直すと、その時の位置を記録します</div></div>` : ''}
+    ${last ? `<div class="penalty-opt" onclick="h1DropShot(${i})"><div class="pt">この打を消す</div><div class="pd">位置・番手・方向・評価をすべて消します（いちばん後の打だけ消せます）</div></div>` : ''}
+    <button class="btn btn-g" style="margin-top:8px" onclick="h1Close()">やめる</button>`);
+}
+function h1DropPos(i) {
+  const h = hole(), s = h.shots[i]; if (!s) return;
+  delete s.pos;
+  const p = h.shots[i - 1]; if (p && p.distSrc === 'gps') { p.dist = 0; delete p.distSrc; }
+  if (H1.warn && H1.warn.i === i) H1.warn = null;
+  sv(); h1Close(); h1Render(); gToast('位置を取り消しました');
+}
+function h1DropShot(i) {
+  const h = hole(); if (i !== h.shots.length - 1) return;
+  h.shots.pop();
+  const p = h.shots[i - 1]; if (p && p.distSrc === 'gps') { p.dist = 0; delete p.distSrc; }
+  H1.warn = null; sv(); h1Close(); h1Render(); gToast('打を消しました');
+}
+
+// ---- 回転盤（番手・評価） ----
+function h1RemainEst(i) {
+  const h = hole(), s = h.shots[i];
+  if (i === 0) return h.dist || 0;
+  if (s && s.pos && s.remain) return s.remain;
+  const p = h.shots[i - 1]; if (!p) return 0;
+  const pt = (p.penalty && p.penalty.type) || '';
+  if ((s && s.prov) || /打ち直し/.test(pt)) return p.remain || 0;
+  if (!p.remain || !p.pos) return 0;
+  const b = geoBest(8000); if (!b) return 0;
+  return Math.max(1, p.remain - toYd(distM(p.pos, b)));
+}
+function h1Suggest(i) {
+  const h = hole(), clubs = D.settings.clubs || [];
+  if (i === 0 && (h.par || 4) >= 4 && clubs.includes('DR')) return 'DR';
+  const rem = h1RemainEst(i); if (!rem) return '';
+  // ティーから打ち直すとき（前の打がすべて打ち直し）だけDRを候補に入れる。ほかはFWやラフから打つのでDRを外す
+  const reTee = i > 0 && h.shots.slice(0, i).every(x => x && x.penalty && /打ち直し/.test(x.penalty.type || ''));
+  if (reTee && (h.par || 4) >= 4 && clubs.includes('DR')) return 'DR';
+  let best = '', bd = 1e9;
+  buildClubStats(allShotsForAvg()).forEach(c => { if (c.club === 'PT' || c.club === 'DR' || !clubs.includes(c.club)) return; const d = Math.abs(c.avg - rem); if (d < bd) { bd = d; best = c.club; } });
+  return best;
+}
+function h1Wheel(kind, i) {
+  const h = hole(), s = h.shots[i];
+  let items, cur, note = '';
+  if (kind === 'club') {
+    const st = {}; buildClubStats(allShotsForAvg()).forEach(c => { st[c.club] = c; });
+    items = (D.settings.clubs || []).map(c => ({ v: c, t: c, sub: st[c] && c !== 'PT' ? '平均' + st[c].avg + 'Y' : '' }));
+    const sug = h1Suggest(i);
+    cur = (s && s.club) || sug;
+    const rem = h1RemainEst(i);
+    note = (rem ? '残り 約' + rem + 'Y' : '') + (!(s && s.club) && sug ? (rem ? '　' : '') + '候補を真ん中に出しています' : '');
+  } else {
+    items = [['A', '最高'], ['B', '良い'], ['C', '普通'], ['D', 'ミス'], ['E', '大ミス']].map(([v, t]) => ({ v, t: v, sub: t }));
+    cur = (s && s.eval) || 'C';
+  }
+  if (!items.length) { gToast('設定で使うクラブを選んでください'); return; }
+  const idx = Math.max(0, items.findIndex(x => x.v === cur));
+  const ov = $('h1-ov');
+  ov.innerHTML = `<div class="penalty-sheet h1-sheet"><div class="h1-wt">${h1RowName(h, i)}の${kind === 'club' ? '番手' : '自己評価'}</div><div class="h1-wn">${note}</div>
+    <div class="h1-wheel"><div class="h1-wband"></div><div class="h1-wl" id="h1-wl">${items.map((x, k) => `<div class="h1-wi" data-k="${k}"><span>${mvEsc(x.t)}</span><small>${mvEsc(x.sub)}</small></div>`).join('')}</div></div>
+    <div class="h1-wbtn"><button class="btn btn-g" onclick="h1Close()">やめる</button><button class="btn btn-p" id="h1-wok">決める</button></div></div>`;
+  ov.classList.add('show');
+  const wl = $('h1-wl'), IH = 44;
+  const mark = () => { const k = Math.max(0, Math.min(items.length - 1, Math.round(wl.scrollTop / IH))); wl.querySelectorAll('.h1-wi').forEach((e, j) => e.classList.toggle('on', j === k)); return k; };
+  const put = () => { wl.scrollTop = idx * IH; mark(); };
+  put(); requestAnimationFrame(put);
+  wl.addEventListener('scroll', () => requestAnimationFrame(mark), { passive: true });
+  const choose = k => { h1Close(); h1Set(kind, i, items[k].v); };
+  wl.addEventListener('click', e => { if (h1Guard()) return; const it = e.target.closest('.h1-wi'); if (it) choose(+it.dataset.k); });
+  $('h1-wok').onclick = () => { if (h1Guard()) return; choose(mark()); };
+}
+function h1Set(kind, i, v) {
+  if (!h1CanMake(i)) return;
+  const s = h1Ensure(i);
+  if (s.locked) return;
+  if (kind === 'club') { s.club = v; if (v !== 'DR') s.shape = ''; }
+  else if (kind === 'eval') s.eval = v;
+  else if (kind === 'dir') s.dir = v;
+  sv(); h1Render();
+  if (kind === 'eval' && s.club === 'DR' && !s.shape) setTimeout(() => h1ShapeSheet(i, false), 150);
+}
+
+// ---- 方向の十字（上＝真ん中、左、右、下＝トラブル） ----
+function h1Cross(i, el, live, pid) {
+  h1CrossClose();
+  const r = el.getBoundingClientRect(), W = window.innerWidth, Hh = window.innerHeight;
+  const cx = Math.min(W - 140, Math.max(140, r.left + r.width / 2)), cy = Math.min(Hh - 110, Math.max(110, r.top + r.height / 2));
+  const c = document.createElement('div'); c.id = 'h1-cross';
+  c.innerHTML = `<div class="h1-xbg"></div><div class="h1-x" style="left:${cx}px;top:${cy}px">
+    <button data-d="真ん中" class="u">↑<br>真ん中</button><button data-d="左" class="l">←<br>左</button><button data-d="右" class="r">→<br>右</button>
+    <button data-d="T" class="d">トラブル<small>OB・池など</small></button><div class="ctr">${live ? '指を動かす' : '選ぶ'}</div></div>`;
+  document.body.appendChild(c);
+  H1.cross = { i, live: !!live, id: pid, cx, cy, sel: '' };
+  c.querySelector('.h1-xbg').addEventListener('click', () => { if (h1Guard()) return; h1CrossClose(); });
+  c.querySelectorAll('button').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); if (!H1.cross || H1.cross.live || h1Guard()) return; h1CrossPick(b.dataset.d); }));
+}
+function h1CrossMove(e) {
+  const X = H1.cross, dx = e.clientX - X.cx, dy = e.clientY - X.cy;
+  let d = '';
+  if (Math.hypot(dx, dy) > 28) d = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? '左' : '右') : (dy < 0 ? '真ん中' : 'T');
+  X.sel = d;
+  document.querySelectorAll('#h1-cross button').forEach(b => b.classList.toggle('hi', b.dataset.d === d));
+}
+function h1CrossUp() {
+  const X = H1.cross; X.live = false; H1.sup = Date.now();
+  if (X.sel) { h1CrossPick(X.sel); return; }
+  const t = document.querySelector('#h1-cross .ctr'); if (t) t.textContent = '選ぶ';
+}
+function h1CrossPick(d) { const i = H1.cross ? H1.cross.i : -1; h1CrossClose(); if (i < 0) return; if (d === 'T') h1TroubleSheet(i); else h1Set('dir', i, d); }
+function h1CrossClose() { const c = $('h1-cross'); if (c) c.remove(); H1.cross = null; }
+
+// ---- トラブルと処置 ----
+function h1TroubleSheet(i, then) {
+  if (!h1CanMake(i)) return;
+  const h = hole(), s = h.shots[i], cur = s ? h1Trouble(s) : '', dir = (s && s.dir) || '';
+  H1.tdir = dir; H1.tthen = then || null; H1.pthen = null;
+  h1Sheet(`<h3>${h1RowName(h, i)}のトラブル</h3><div class="pdesc">分かった時に付けます。処置（打ち直し・プレイング4など）は、次の打のラベルを押したときに選びます。</div>
+    <div class="ctit">打ち出した方向（分かれば）</div>
+    <div class="tgrp h1-tdir">${['左', '真ん中', '右'].map(d => `<div class="tp${dir === d ? ' on' : ''}" onclick="pick(this);H1.tdir='${d}'">${d}</div>`).join('')}</div>
+    <div class="h1-tgrid">${Object.keys(H1_TROUBLE).map(t => `<button class="${cur === t ? 'on' : ''}" onclick="h1SetTrouble(${i},'${t}')">${t}</button>`).join('')}</div>
+    ${cur ? `<button class="btn btn-g" style="margin-top:10px" onclick="h1SetTrouble(${i},'')">トラブルを取り消す</button>` : ''}
+    <button class="btn btn-g" style="margin-top:8px" onclick="h1Close()">やめる</button>`);
+}
+function h1SetTrouble(i, t) {
+  const h = hole(), s = h1Ensure(i), cur = h1Trouble(s);
+  if (H1.tdir) s.dir = H1.tdir;
+  if (!t) { delete s.trouble; if (H1_TLANDS.includes(s.land)) s.land = ''; s.penalty = null; }
+  else {
+    if (cur !== t) s.penalty = null;
+    s.trouble = t; s.land = H1_TROUBLE[t]; s.dist = 0; delete s.distSrc; delete s.landSide;
+  }
+  sv(); h1Close(); h1Render();
+  const then = H1.tthen; H1.tthen = null;
+  if (t && !s.penalty && h.shots[i + 1]) { h1PenAsk(i, then); return; }   // 次の打の位置がもう分かっているときは、すぐ処置を尋ねる
+  if (then) then();
+}
+function h1PenAsk(j, then) {
+  const h = hole(), s = h.shots[j]; if (!s || !h1Trouble(s)) { if (then) then(); return; }
+  H1.after = then || null;
+  showPenaltyDialog(s, j, 'h1');
+}
+function h1AfterPen(j) {
+  const h = hole(), n = h.shots[j + 1];
+  if (n) n.remain = h1RemainCalc(j + 1);
+  sv(); h1Render();
+  const f = H1.after; H1.after = null; if (f) f();
+}
+
+// ---- 止まった所（前の打の着地＝次の打の打つ所） ----
+function h1PlaceSheet(j, then) {
+  const h = hole(), s = h.shots[j]; if (!s) { if (then) then(); return; }
+  const nx = h.shots[j + 1], rem = nx ? (nx.remain || 0) : 0, near = rem > 0 && rem <= 60;
+  const B = (v, t, c) => `<button class="${c}${s.land === v ? ' on' : ''}" onclick="h1SetPlace(${j},'${v}')">${t}</button>`;
+  const A = `<div class="h1-pg g5">${B('左林', '左林', 'wd')}${B('左ラフ', '左ラフ', 'rf')}${B('FW', 'FW', 'fw')}${B('右ラフ', '右ラフ', 'rf')}${B('右林', '右林', 'wd')}</div>`;
+  const G = `<div class="h1-pg g5${near ? ' near' : ''}">${B('グリーン左', '左', 'gn')}${B('グリーン手前', '手前', 'gn')}${B('花道', '花道', 'gn')}${B('グリーン奥', '奥', 'gn')}${B('グリーン右', '右', 'gn')}</div>`;
+  H1.pthen = then || null;
+  h1Sheet(`<h3>${h1RowName(h, j)}の止まった所</h3><div class="pdesc">${mvEsc(s.club || '')}${s.dist > 0 ? '　' + s.dist + 'Y' : ''}${rem ? '　残り 約' + rem + 'Y' : ''}</div>
+    ${near ? '<div class="ctit">グリーンのまわり</div>' + G + '<div class="ctit">フェアウェイ・ラフ・林</div>' + A : '<div class="ctit">フェアウェイ・ラフ・林</div>' + A + '<div class="ctit">グリーンのまわり</div>' + G}
+    <div class="h1-pg g2">${B('バンカー', 'バンカー', 'bk')}<button class="tr" onclick="h1Close();h1TroubleSheet(${j},H1.pthen)">OB・池など</button></div>
+    <button class="btn btn-g" style="margin-top:4px" onclick="h1PlaceLater()">あとで</button>`);
+}
+function h1SetPlace(j, v) {
+  const s = hole().shots[j]; if (!s) return;
+  if (H1_TLANDS.includes(s.land)) { s.penalty = null; delete s.trouble; }
+  s.land = v; delete s.landSide;
+  sv(); h1Close(); h1Render();
+  const f = H1.pthen; H1.pthen = null; if (f) f();
+}
+function h1PlaceLater() { h1Close(); h1Render(); const f = H1.pthen; H1.pthen = null; if (f) f(); }
+
+// ---- 球筋（DRのときだけ） ----
+function h1ShapeSheet(i, lockAfter) {
+  const h = hole(), s = h.shots[i]; if (!s || s.club !== 'DR') return;
+  const btns = [...document.querySelectorAll('#sel-shape .shape-btn')].map(b => `<div class="shape-btn${s.shape === b.dataset.v ? ' on' : ''}" onclick="h1SetShape(${i},'${b.dataset.v}',${lockAfter ? 1 : 0})">${b.querySelector('svg').outerHTML}<span class="sl">${b.dataset.v}</span></div>`).join('');
+  h1Sheet(`<h3>${h1RowName(h, i)}の球筋（DR）</h3><div class="pdesc">実際のコースでの曲がり方${lockAfter ? '。選ぶと確定します' : ''}</div><div class="shape-grid">${btns}</div>
+    <button class="btn btn-g" onclick="h1Close()">あとで</button>`);
+}
+function h1SetShape(i, v, lk) {
+  const s = hole().shots[i]; if (!s) return;
+  s.shape = v; if (lk) { if (!s.eval) s.eval = 'C'; s.locked = true; }
+  sv(); h1Close(); h1Render();
+}
+
+// ---- 確定 ----
+function h1Lock(i) {
+  const h = hole(), s = h.shots[i];
+  if (s && s.locked) { gToast('確定しています。解除は ✓ を長押し（1秒）'); return; }
+  if (!s || !s.club) { gToast('番手を入れてから確定してください'); return; }
+  if (!s.dir && !h1Trouble(s)) { gToast('方向を入れてから確定してください'); return; }
+  if (s.club === 'DR' && !s.shape) { h1ShapeSheet(i, true); return; }
+  if (!s.eval) s.eval = 'C';
+  s.locked = true; sv(); h1Render();
+}
+function h1LockAll() {
+  hole().shots.forEach(s => { if (s && !s.locked && s.club && (s.dir || h1Trouble(s)) && !(s.prov && s.prov.state === 'pending')) { if (!s.eval) s.eval = 'C'; s.locked = true; } });
+  sv(); h1Render();
+}
+// グリーンオン・ホール終了の前に、まだのところ
+function h1Issues() {
+  const h = hole(), out = [];
+  h.shots.forEach((s, j) => {
+    if (!s) return;
+    const nm = h1RowName(h, j);
+    if (s.prov && s.prov.state === 'pending') { out.push('暫定球：最初の球があったかがまだ'); return; }
+    const lack = [];
+    if (!s.club) lack.push('番手'); if (!s.dir && !h1Trouble(s)) lack.push('方向'); if (s.club === 'DR' && !s.shape) lack.push('球筋');
+    if (lack.length) out.push(`${nm}：${lack.join('・')}がない`);
+    else if (!s.locked) out.push(`${nm}：確定していない`);
+    if (h1Trouble(s) && !s.penalty) out.push(`${nm}：${h1Trouble(s)}の処置がまだ`);
+    if (j < h.shots.length - 1 && !s.land) out.push(`${nm}：止まった所がない`);
+  });
+  return out;
+}
+function h1Check(go2) {
+  const iss = h1Issues();
+  if (!iss.length) { go2(); return; }
+  H1._go = () => { h1Close(); go2(); };
+  h1Sheet(`<h3>まだのところがあります</h3><div class="pdesc" style="color:var(--tx)">${iss.map(x => '・' + mvEsc(x)).join('<br>')}</div>
+    <button class="btn btn-p" onclick="h1LockAll();H1._go()">入っている打を確定して進む</button>
+    <button class="btn btn-g" style="margin-top:8px" onclick="H1._go()">このまま進む</button>
+    <button class="btn btn-g" style="margin-top:8px" onclick="h1Close()">戻って入れる</button>`);
+}
+function h1GreenOn(chip) {
+  const h = hole(), n = h.shots.length, L = h.shots[n - 1];
+  if (!L) { gToast('打の記録がありません。ラベルを押して位置を記録してください'); return; }
+  if (L.prov && L.prov.state === 'pending') { h1ProvAsk(); return; }
+  if (!L.club) { gToast(`${h1RowName(h, n - 1)}の番手を入れてください`); return; }
+  if (h1Trouble(L)) { gToast(`${h1RowName(h, n - 1)}はトラブルになっています。直すときは下の行を押してください`); return; }
+  h1Check(() => {
+    L.land = 'グリーンオン'; delete L.trouble;
+    if (L.penalty && !L.prov) L.penalty = null;
+    if (!L.dist) L.dist = L.remain || 0;
+    sv(); h1Render();
+    gpsGoCup(!!chip);
+  });
+}
+function h1Finish() {
+  const h = hole(); if (h1ProvPending(h)) { h1ProvAsk(); return; }
+  h1Check(() => { sv(); go('s-result'); });
+}
+
+// ---- 暫定球 ----
+function h1Prov() {
+  const h = hole(), n = h.shots.length, L = h.shots[n - 1];
+  if (!L || !L.club) { gToast('先に、今打った球の番手を入れてください'); return; }
+  if (h1ProvPending(h)) { gToast('暫定球はもう入っています'); return; }
+  const s = h1NewShot(); s.prov = { state: 'pending' }; h.shots.push(s);
+  sv(); h1Render();
+  if (gpsOn()) h1Capture(pos => { if (pos) s.pos = pos; s.remain = h1RemainCalc(h.shots.indexOf(s)); sv(); h1Render(); });
+  gToast('暫定球の番手・方向・評価を入れてください。着いたら「最初の球は？」を押します');
+}
+function h1ProvAsk() {
+  h1Sheet(`<h3>暫定球</h3><div class="pdesc">最初の球はありましたか？</div>
+    <div class="penalty-opt" onclick="h1ProvFound()"><div class="pt">最初の球があった</div><div class="pd">暫定球を取り消し（打数に入れない）、最初の球から続けます</div></div>
+    <div class="penalty-opt" onclick="h1ProvLost()"><div class="pt">最初の球はなかった</div><div class="pd">最初の球をOB（1打罰）とし、暫定球で続けます</div></div>
+    <button class="btn btn-g" style="margin-top:8px" onclick="h1Close()">やめる</button>`);
+}
+function h1ProvFound() {
+  const h = hole(), pv = h.shots[h.shots.length - 1]; if (!pv || !pv.prov) return;
+  h.shots.pop(); pv.prov.state = 'void'; pv.voidAt = Date.now(); pv.afterIdx = h.shots.length - 1;
+  (h.voidShots = h.voidShots || []).push(pv);
+  sv(); h1Close(); h1Render(); gToast('暫定球を取り消しました。最初の球から続けます');
+}
+function h1ProvLost() {
+  const h = hole(), n = h.shots.length, pv = h.shots[n - 1], o = h.shots[n - 2]; if (!pv || !pv.prov || !o) return;
+  o.land = 'OB'; o.trouble = o.trouble === '紛失' ? '紛失' : 'OB'; o.dist = 0; delete o.distSrc;
+  o.penalty = { type: '打ち直し', strokes: 1 }; pv.prov.state = 'used';
+  pv.remain = o.remain || pv.remain;
+  sv(); h1Close(); h1Render(); gToast('最初の球をOB（1打罰）にしました。暫定球で続けます');
+}
+
+// ---- 行を足す・減らす、ホールの情報、回転盤の開き方 ----
+function h1AddRow() { const h = hole(); h.h1n = h1Rows(h) + 1; sv(); h1Render(); }
+function h1DelRow() { const h = hole(); h.h1n = Math.max((h.par || 4) - 1, h.shots.length, h1Rows(h) - 1); sv(); h1Render(); }
+function h1EditHole() {
+  const h = hole();
+  const W = ['右前(アゲ&左から)', 'アゲンスト', '左前(アゲ&右から)', '右から', '無風', '左から', '右奥(フォロー&左から)', 'フォロー', '左奥(フォロー&右から)'];
+  const T = ['アゲ＆左 ↙', 'アゲ ↓', 'アゲ＆右 ↘', '右から ←', '無風', '左から →', 'フォロー＆左 ↖', 'フォロー ↑', 'フォロー＆右 ↗'];
+  H1.ew = h.wind || '無風';
+  h1Sheet(`<h3>${h.num}番ホール</h3><div class="pdesc">コースのデータと違うときだけ直してください。</div>
+    <div class="ctit">パー</div><div class="tgrp" id="h1e-par">${[3, 4, 5, 6].map(p => `<div class="tp${h.par === p ? ' on' : ''}" onclick="pick(this)">${p}</div>`).join('')}</div>
+    <div class="ctit">距離（ヤード）</div><input type="number" id="h1e-dist" value="${h.dist || ''}" placeholder="例: 380">
+    <div class="ctit">風向き</div><div class="mwind" id="h1e-wind">${W.map((w, k) => `<div class="mw${H1.ew === w ? ' on' : ''}" data-k="${k}" onclick="h1PickWind(this)">${T[k]}</div>`).join('')}</div>
+    <div class="ctit">ホールの備考</div><input type="text" id="h1e-memo" value="${mvEsc(h.memo || '')}" placeholder="ぬかるみ など">
+    <button class="btn btn-p" style="margin-top:4px" onclick="h1SaveHole()">保存</button>
+    <button class="btn btn-g" style="margin-top:8px" onclick="h1Close()">閉じる</button>`);
+  H1.ewList = W;
+}
+function h1PickWind(el) { H1.ew = H1.ewList[+el.dataset.k]; document.querySelectorAll('#h1e-wind .mw').forEach(e => e.classList.toggle('on', e === el)); }
+function h1SaveHole() {
+  const h = hole();
+  h.par = parseInt(getSel('h1e-par')) || h.par;
+  h.dist = parseInt($('h1e-dist').value) || 0;
+  if (H1.ew && H1.ew !== h.wind) { h.wind = H1.ew; h.windSet = true; }
+  h.memo = $('h1e-memo').value || '';
+  if (h.shots[0] && !h.shots[0].locked) h.shots[0].remain = h.dist || 0;
+  sv(); h1Close(); h1Render();
+}
+function h1ToggleWheel() {
+  D.settings.wheelOpen = h1WheelMode() === 'A' ? 'B' : 'A'; sv(); h1Render();
+  gToast(h1WheelMode() === 'A' ? '回転盤と十字は、長押しで開きます（A）' : '回転盤と十字は、タップで開きます（B）');
+}
+
+// ---- 下から出す小窓 ----
+function h1Sheet(html) {
+  const ov = $('h1-ov');
+  ov.innerHTML = `<div class="penalty-sheet h1-sheet">${html}</div>`;
+  ov.classList.add('show');
+}
+function h1Close() { const ov = $('h1-ov'); if (ov) { ov.classList.remove('show'); ov.innerHTML = ''; } }
+
+// ---- 1打ごとの詳しい入力（今までの画面）から戻る ----
+function h1EditButtons(editing) {
+  const on = !!editing && h1Mode();
+  if ($('std-next')) $('std-next').style.display = on ? 'none' : '';
+  if ($('std-fin')) $('std-fin').style.display = on ? 'none' : '';
+  if ($('std-back')) $('std-back').style.display = on ? '' : 'none';
+  const sh = $('s-shots'); if (sh) { const bb = sh.querySelector('.bot-bar'), hb = sh.querySelector('.hdr-btn'); const m = h1Mode(); if (bb) bb.style.display = m ? 'none' : ''; if (hb) hb.style.display = m ? 'none' : ''; }
+}
+function h1SaveBack() { _saveShotCore(); D.editing = null; back('s-shots'); }
+function h1ShotsBack() { back(h1Mode() ? 's-h1' : 's-holes'); }
+function h1BackToShots() { back(h1Mode() ? 's-h1' : 's-shots'); }
+try { h1Bind(); } catch (e) { console.error(e); }
 
 </script>
 <style>
