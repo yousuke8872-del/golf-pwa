@@ -97,7 +97,7 @@ function bkDb() { return new Promise((res, rej) => { try { const q = indexedDB.o
 async function bkList() { try { const db = await bkDb(); return await new Promise((res, rej) => { const q = db.transaction('snap').objectStore('snap').getAll(); q.onsuccess = () => res((q.result || []).sort((a, b) => b.id - a.id)); q.onerror = () => rej(q.error); }); } catch (e) { return []; } }
 async function bkSnap(why) {
   const o = { id: Date.now(), why, main: localStorage.getItem(KEY), pr: localStorage.getItem(K_PR), prd: localStorage.getItem(K_PRD), plan: localStorage.getItem(K_PLAN) };
-  if (!o.main && !o.pr) return false;
+  if (!o.main && !o.pr && !o.prd && !o.plan) return false;
   try {
     const L = await bkList();
     if (L[0] && L[0].main === o.main && L[0].pr === o.pr && L[0].plan === o.plan && L[0].prd === o.prd) return true;
@@ -205,7 +205,7 @@ async function impGo(all) {
   if (all && !confirm(`今のラウンド${D.rounds.length}件・練習${PR.sessions.length}件を、ファイルのラウンド${o.rounds.length}件・練習${o.sessions.length}件に入れ替えます。\n今の状態は自動の控えに残します。よろしいですか？`)) return;
   o.busy = true;   // 続けて2回押しても、1回だけ足す
   const snap = await bkSnap(all ? '入れ替えの前' : '読み込みの前');
-  if (all && !snap && D.rounds.length) { o.busy = false; alert('今の状態の控えを取れなかったので、入れ替えを止めました。先に書き出してください。'); return; }
+  if (all && !snap && (D.rounds.length || D.trash.length || PR.sessions.length || PR.cur || Object.keys(PLAN.holes || {}).length)) { o.busy = false; alert('今の状態の控えを取れなかったので、入れ替えを止めました。先に書き出してください。'); return; }
   if (ST.bad || ST.foreign || ST.prBad || ST.planBad) { o.busy = false; stBar(); uiClose(); gToast('保存を止めているため、読み込めません'); return; }
   let old; try { old = stRawAll(); } catch (e) { o.busy = false; alert('今の記録を読めないので、読み込みを止めました。'); return; }
   const keep = { r: D.rounds, s: D.settings, t: D.trash, p: PR.sessions, c: PR.cur, g: PLAN };
@@ -243,9 +243,9 @@ function uiSheet(html) {
 function uiClose() { const ov = $('ui-ov'); if (ov) { ov.classList.remove('show'); ov.innerHTML = ''; } }
 
 // 新しい版（Service Worker）
-function swApply() {   // 切り替えが済んだ知らせを待ってから開き直す（来なければ4秒で開き直し、次に裏で確かめる）
+function swApply() {   // 切り替えが済んだ知らせを待ってから開き直す。来なければ開き直さず、もう一度押してもらう
   const c = navigator.serviceWorker && navigator.serviceWorker.controller; if (!c) { location.reload(); return; }
-  ST.swGo = true; c.postMessage('use-new'); setTimeout(() => location.reload(), 4000);
+  ST.swGo = true; c.postMessage('use-new'); setTimeout(() => gToast('切り替えを確かめられませんでした。もう一度「切り替える」を押してください'), 8000);
 }
 function swStart() {
   if (!('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) return;

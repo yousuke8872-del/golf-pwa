@@ -195,7 +195,7 @@ function cdCalc(st) {
   const av = []; fl.forEach(f => { if (!/前4/.test(f)) av.push(f); });
   haz.filter(z => z.n === '池' || (z.a < t.med + 25 && z.b > t.med - 35)).slice(0, 3).forEach(z => av.push(`${z.side === '正面' ? '' : z.side + 'の'}${z.n} ${z.a}〜${z.b}Y`));
   let why = '', skew = '';
-  if (t.near) why = `残り${rem}Y前後の${t.c}は${t.n}打相当で、グリーンに乗ったのは${Math.round(t.on * 100)}%`;
+  if (t.near) why = `残り${rem}Y前後の${t.c}はおよそ${t.n}打分で、グリーンに乗ったのは${Math.round(t.on * 100)}%`;
   else {
     const o = t.o, T = o.dir.左 + o.dir.真ん中 + o.dir.右 || 1, R = Math.round(o.dir.右 / T * 100), Lp = Math.round(o.dir.左 / T * 100);
     skew = R >= Lp + 15 ? '右' : Lp >= R + 15 ? '左' : '';

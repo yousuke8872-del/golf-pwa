@@ -74,4 +74,6 @@ details summary{min-height:44px;display:flex;align-items:center;color:var(--g);f
 #h1-foot,.h1-foot{color:var(--mt)}.h1-head{background:#E3EAE4;color:var(--mt)}
 @media(max-height:620px){#pr-fan svg{max-height:24vh}.pc button{min-height:44px}.pc .sh{min-height:54px}.sh svg{height:26px}#pr-sub .yd{font-size:32px}}
 @media(max-width:380px){.seg button{min-width:43px;font-size:13px}.cb{grid-template-columns:38px 1fr 50px;gap:8px}.cb small{font-size:10.5px;letter-spacing:-.02em}.ls{grid-template-columns:1fr 80px 30px;font-size:13.5px}#pr-sub{gap:9px;font-size:12px}#pr-sub .yd{font-size:30px;white-space:nowrap}.pr-tg button{font-size:12.5px}.pc button{font-size:12px;letter-spacing:-.04em}.hdr .gps-badge{font-size:10.5px;padding:3px 6px}.sec h2{font-size:17px}.scr{padding-left:15px;padding-right:15px}}
-@media(max-width:340px){.ui-tb.vs td{white-space:normal}.ui-tb.vs td b{font-size:17px}.ui-tb.vs td{padding:7px 2px;font-size:13.5px}.ui-tb.vs td small{margin-left:2px;font-size:11px}}
+@media(max-width:340px){.cb div small{white-space:normal}.cb div{min-width:0}.ui-tb.vs td{white-space:normal}.ui-tb.vs td b{font-size:17px}.ui-tb.vs td{padding:7px 2px;font-size:13.5px}.ui-tb.vs td small{margin-left:2px;font-size:11px}}
+
+#pr-now em{font-style:normal;flex:1;text-align:center;color:var(--mt);font-size:14px;padding:4px 0}

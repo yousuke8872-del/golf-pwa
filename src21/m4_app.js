@@ -86,7 +86,7 @@ var _cdK = '';
 function cdRow(force) {
   const box = $('h1-cd'), r = rnd(), h = r && hole(); if (!box || !h) return;
   const st = h.result ? null : cdNow(r, h), T = goalSplit(r); let top = '';
-  if (T) { const d = r.holes.reduce((a, x, i) => x.result ? a + x.result.score - T[i] : a, 0), n = r.holes.filter(x => x.result).length; top = `<div class="cd-t"><span>このホールの目標 <b>${T[r.holes.indexOf(h)]}</b></span>${n ? `<span>目標との差 <b>${d > 0 ? '＋' : ''}${d}</b></span>` : ''}</div>`; }
+  if (T) { const d = r.holes.reduce((a, x, i) => x.result ? a + x.result.score - T[i] : a, 0), n = r.holes.filter(x => x.result).length; top = `<div class="cd-t"><span>このホールの目標 <b>${T[r.holes.indexOf(h)]}</b></span>${n ? `<span>ここまでの差 <b>${d > 0 ? '＋' : ''}${d}</b></span>` : ''}</div>`; }
   const o = r.comp ? { no: '競技のラウンドです。番手と狙いは出しません' } : st ? cdGet(st) : null, k = top + (o ? JSON.stringify([o.no, o.club, o.aim, o.rem, o.av]) : '');
   if (!force && k === _cdK) return; _cdK = k;
   box.innerHTML = top + (o ? `<button class="cd-b" onclick="${r.comp ? 'compOff()' : 'cdOpen()'}">${cdLine(o)}${o.no ? '' : ic('go')}</button>` : '');
@@ -98,7 +98,7 @@ function cdSheet(st) {
   CDS = st; const { r, h } = st; if (r.comp) return; const o = cdGet(st), H = cdHist(r, h), P = plHole(r, h), F = P.f || [], S = shHole(r, h), par3 = (h.par || 4) === 3;
   const g = S && S.green.length > 1 ? (o.grn || shGreen(r, h, S, null)).side : '';
   let b = o.no ? `<div class="pdesc">${o.no}</div>` : `<div class="cs-top"><b>${mvEsc(o.club)}</b><span>${o.aim}<small>残り${o.rem}Y${o.next ? `　打った後およそ${o.next}Y` : ''}</small></span></div>
-    <dl class="cs">${o.av.length ? `<dt>注意</dt><dd>${o.av.map(mvEsc).join('、')}</dd>` : ''}<dt>理由</dt><dd>${mvEsc(o.why)}</dd>${o.alt ? `<dt>別の案</dt><dd>${mvEsc(o.alt.club)}　${o.close ? '候補の差は小さいです' : `上がるまでの目安が${f1(Math.max(.1, o.alt.d))}打多い`}</dd>` : ''}<dt>記録の量</dt><dd>${o.vol}（${o.near ? '近い距離の打 ' : ''}${o.n}打${S ? '、コースの形あり' : ''}）</dd></dl>
+    <dl class="cs">${o.av.length ? `<dt>注意</dt><dd>${o.av.map(mvEsc).join('、')}</dd>` : ''}<dt>理由</dt><dd>${mvEsc(o.why)}</dd>${o.alt ? `<dt>別の案</dt><dd>${mvEsc(o.alt.club)}　${o.close ? '候補の差は小さいです' : `上がるまでの目安が${f1(Math.max(.1, o.alt.d))}打多い`}</dd>` : ''}<dt>記録の量</dt><dd>${o.vol}（${o.near ? '近い距離の打 およそ' : ''}${o.n}打${o.near ? '分' : ''}${S ? '、コースの形あり' : ''}）</dd></dl>
     <details><summary>詳しく</summary><table class="ui-tb"><tr><th>番手</th><th>上がるまでの目安</th><th>記録</th></tr>${o.list.map(x => `<tr><td><b>${mvEsc(x.c)}</b></td><td>${f1(x.e)}打</td><td>${x.n}打</td></tr>`).join('')}</table><div class="ui-mini">これまでの${exGet().holes}ホールの記録から計算した目安です。同じホールの打も含むので、細かい差は当てになりません。${o.f4 === -1 ? 'OBのときは、前4と打ち直しをこれまでの割合で見込んでいます（前4は未確認）。' : ''}${o.wet ? '池に入ったときは、ラフとフェアウェイの半々から打つと仮定しています。' : ''}</div></details>`;
   const T = [['右OB', '右OB'], ['左OB', '左OB'], ['右の池', '右の池'], ['左の池', '左の池'], ['手前の池', '手前の池']], f4 = front4(r, h);
   b += `${g ? `<div class="ctit">グリーン</div><div class="tgrp">${S.green.map(x => `<div class="tp${x.side === g ? ' on' : ''}" onclick="cdGs('${x.side}')">${x.side}</div>`).join('')}</div>` : ''}

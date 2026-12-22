@@ -57,9 +57,14 @@ function prHome() {
 }
 function prDay(t) { const d = new Date(t); return isNaN(d) ? '' : `${d.getFullYear() === new Date().getFullYear() ? '' : d.getFullYear() + '/'}${d.getMonth() + 1}/${d.getDate()}（${'日月火水木金土'[d.getDay()]}）`; }
 function prCount(s) { return s.blocks.reduce((a, b) => a + b.shots.length, 0); }
-function prBalls(n) { PLAN.balls = n; planSave(); PRM = null; prHome(); }
-function prSame() { const s = PR.sessions[PR.sessions.length - 1]; PRM = s.blocks.map(b => ({ club: prClub(b.club), kind: prKind(prClub(b.club)), theme: b.theme, tpl: b.tpl || '', n: b.n || b.shots.length || 5, yd: b.yd || 0, g: b.g, p: b.p, why: '前回と同じ', shots: [] })); prHome(); gToast('前回と同じメニューにしました'); }
-function prAdd() { PRM.push(prMk('w50', 6, '')); prEdit(PRM.length - 1); prHome(); }
+function prBalls(n) {   // 直したメニューは残して、球数だけを同じ割合で合わせる
+  PLAN.balls = n; planSave();
+  if (PRM && PRM.ed) { const t = PRM.reduce((a, b) => a + b.n, 0) || 1; PRM.forEach(b => { b.n = Math.max(1, Math.round(b.n * n / t)); }); let d = n - PRM.reduce((a, b) => a + b.n, 0); for (let i = 0; d && i < 200; i++) { const b = PRM[i % PRM.length]; if (d > 0) { b.n++; d--; } else if (b.n > 1) { b.n--; d++; } } }
+  else PRM = null;
+  prHome();
+}
+function prSame() { const s = PR.sessions[PR.sessions.length - 1]; PRM = s.blocks.map(b => ({ club: prClub(b.club), kind: prKind(prClub(b.club)), theme: b.theme, tpl: b.tpl || '', n: b.n || b.shots.length || 5, yd: b.yd || 0, g: b.g, p: b.p, why: '前回と同じ', shots: [] })); PRM.ed = 1; prHome(); gToast('前回と同じメニューにしました'); }
+function prAdd() { PRM.push(prMk('w50', 6, '')); PRM.ed = 1; prEdit(PRM.length - 1); prHome(); }
 function prEdit(i) {
   const b = PRM[i]; if (!b) return; const cl = (D.settings.clubs || []).filter(c => c !== 'PT');
   uiSheet(`<h3>ブロック ${i + 1}</h3><div class="ctit">番手</div><div class="tgrp" id="pe-c">${cl.map(c => `<div class="tp${c === b.club ? ' on' : ''}" data-v="${stEsc(c)}" onclick="pick(this);prEditY(${i})">${c}</div>`).join('')}</div>
@@ -73,20 +78,22 @@ function prEditY() { const c = $('pe-c').querySelector('.on'); $('pe-yw').style.
 function prStep(d) { const e = $('pe-n'); e.textContent = Math.max(1, Math.min(50, (+e.textContent || 0) + d)); }
 function prEditOk(i) {
   const b = PRM[i], c = $('pe-c').querySelector('.on').dataset.v, k = clubCls(c), y = $('pe-y').querySelector('.on'), th = $('pe-t').value.trim() || b.theme, chg = c !== b.club || th !== b.theme;
-  b.n = +$('pe-n').textContent; b.yd = k === 'S' ? +(y ? y.dataset.v : 50) : 0; if (chg && clubCls(b.club) !== k) { b.g = null; } if (chg) b.tpl = ''; b.club = c; b.kind = k; b.theme = k === 'S' && /^\d+ヤード$/.test(th) ? b.yd + 'ヤード' : th; if (!b.g) { const g = prGoalOf({ kind: k }); b.g = g[0]; b.p = g[1]; }
+  if (k === 'S' && !y) { gToast('目標の距離を選んでください'); return; }
+  PRM.ed = 1;
+  b.n = +$('pe-n').textContent; b.yd = k === 'S' ? +y.dataset.v : 0; if (chg && clubCls(b.club) !== k) { b.g = null; } if (chg) b.tpl = ''; b.club = c; b.kind = k; b.theme = k === 'S' && /^\d+ヤード$/.test(th) ? b.yd + 'ヤード' : th; if (!b.g) { const g = prGoalOf({ kind: k }); b.g = g[0]; b.p = g[1]; }
   uiClose(); prHome();
 }
-function prMove(i) { if (i > 0) { const [b] = PRM.splice(i, 1); PRM.splice(i - 1, 0, b); } uiClose(); prHome(); }
-function prDelB(i) { if (PRM.length < 2) { gToast('ブロックは1つ以上要ります'); return; } PRM.splice(i, 1); uiClose(); prHome(); }
+function prMove(i) { if (i > 0) { const [b] = PRM.splice(i, 1); PRM.splice(i - 1, 0, b); PRM.ed = 1; } uiClose(); prHome(); }
+function prDelB(i) { if (PRM.length < 2) { gToast('ブロックは1つ以上要ります'); return; } PRM.splice(i, 1); PRM.ed = 1; uiClose(); prHome(); }
 function prStart() {
   if (PR.cur && prCount(PR.cur.s) && !confirm('途中の練習は、ここまでの記録として残して、新しく始めます。よろしいですか？')) return;
   if (PR.cur && prCount(PR.cur.s)) { if (!prCommit()) return; }
   const t = new Date().toISOString();
   PR.cur = { s: { id: 'p-' + t.replace(/\D/g, '').slice(0, 14) + '-' + Math.random().toString(36).slice(2, 6), at: t, end: '', src: 'app', memo: '', next: '', blocks: JSON.parse(JSON.stringify(PRM)) }, i: 0 };
-  if (!prDraft()) { PR.cur = null; return; }
-  PR.sel = {}; go('s-pr-run');
+  if (!prDraft()) { PR.cur = null; gToast('始められませんでした。メニューは残しています。上の知らせを見てください'); return; }
+  PR.sel = {}; PR.hold = false; go('s-pr-run');
 }
-function prResume() { PR.sel = {}; go('s-pr-run'); }
+function prResume() { PR.sel = {}; PR.hold = false; go('s-pr-run'); }
 function prCommit() {
   if (ST.prBad || ST.foreign) { stBar(); return false; }
   const s = Object.assign({}, PR.cur.s, { blocks: PR.cur.s.blocks.filter(b => b.shots.length) }); s.end = s.blocks.length ? s.blocks[s.blocks.length - 1].shots.slice(-1)[0].t : s.at;
@@ -109,15 +116,16 @@ function prRun() {
   h += `<div class="pl">${b.kind === 'D' || b.kind === 'W' ? '打点' : '当たり'}</div><div class="pc c5">${(b.kind === 'D' || b.kind === 'W' ? PR_FACE : PR_HIT).map(v => `<button class="${q.hit === v ? 'on' : ''}" onclick="prSel('hit','${v}')">${v}</button>`).join('')}</div>`;
   if (nd.includes('res')) h += `<div class="pl">距離</div><div class="pc c3 big">${PR_RES.map(v => `<button class="${q.res === v ? 'on' : ''}" onclick="prSel('res','${v}')">${v}</button>`).join('')}</div>`;
   $('pr-in').innerHTML = h;
-  const w = k => ({ dir: q.dir === undefined ? '方向' : PR_DIR[q.dir + 2][1], shape: q.shape || '球筋', hit: q.hit || (b.kind === 'D' || b.kind === 'W' ? '打点' : '当たり'), res: q.res || '距離' }[k]);
-  $('pr-now').innerHTML = nd.map(k => `<span class="${q[k] !== undefined && q[k] !== '' ? 'on' : ''}">${w(k)}</span>`).join('');
+  const w = k => ({ dir: q.dir === undefined ? '打ち出し' : PR_DIR[q.dir + 2][1], shape: q.shape || '球筋', hit: q.hit || (b.kind === 'D' || b.kind === 'W' ? '打点' : '当たり'), res: q.res || '距離' }[k]);
+  const none = nd.every(k => q[k] === undefined || q[k] === ''), ls = none && n ? b.shots[n - 1] : null;
+  $('pr-now').innerHTML = ls ? `<em>${n}球目　${[PR_DIR[(ls.dir || 0) + 2][1]].concat(nd.slice(1).map(k => ls[k])).filter(Boolean).map(mvEsc).join('・')}</em>` : nd.map(k => `<span class="${q[k] !== undefined && q[k] !== '' ? 'on' : ''}">${w(k)}</span>`).join('');
   const r = $('pr-rec'); r.disabled = !ok; r.textContent = ok ? '記録' : 'あと' + nd.filter(k => q[k] === undefined || q[k] === '').length + 'つ';
   $('pr-undo').disabled = !n && !c.s.blocks.slice(0, c.i).some(x => x.shots.length);
   $('pr-mov').classList.toggle('on', !!q.mov); $('pr-memo').classList.toggle('on', !!q.memo);
 }
 function prFan(sel) {
   const cx = 180, cy = 172, R = 160, r0 = 52, A = 25.5, pt = (a, r) => [cx + r * Math.sin(a * Math.PI / 180), cy - r * Math.cos(a * Math.PI / 180) * .92].map(x => x.toFixed(1)).join(' ');
-  return `<svg viewBox="22 6 316 176" role="group" aria-label="打ち出しの方向">${PR_DIR.map(([v, n, d], k) => { const a0 = (k - 2.5) * A, a1 = a0 + A, m = (a0 + a1) / 2, [x, y] = pt(m, 122).split(' '); return `<g class="fz${sel === v ? ' on' : ''}" data-v="${v}" role="button" aria-label="${n}"><path d="M${pt(a0 + .5, r0)}L${pt(a0 + .5, R)}A${R} ${R * .92} 0 0 1 ${pt(a1 - .5, R)}L${pt(a1 - .5, r0)}A${r0} ${r0 * .92} 0 0 0 ${pt(a0 + .5, r0)}Z"/><text x="${x}" y="${+y}">${n}</text><text x="${x}" y="${+y + 13}" class="dg">${d}</text></g>`; }).join('')}<circle cx="${cx}" cy="${cy}" r="7" class="ball"/></svg>`;
+  return `<svg viewBox="22 6 316 176" role="group" aria-label="打ち出しの方向">${PR_DIR.map(([v, n, d], k) => { const a0 = (k - 2.5) * A, a1 = a0 + A, m = (a0 + a1) / 2, [x, y] = pt(m, 122).split(' '); return `<g class="fz${sel === v ? ' on' : ''}" data-v="${v}" role="button" aria-label="${n}"><path d="M${pt(a0 + .5, r0)}L${pt(a0 + .5, R)}A${R} ${R * .92} 0 0 1 ${pt(a1 - .5, R)}L${pt(a1 - .5, r0)}A${r0} ${r0 * .92} 0 0 0 ${pt(a0 + .5, r0)}Z"/><text x="${x}" y="${+y}">${n}</text><text x="${x}" y="${+y + 13}" class="dg">${d}</text></g>`; }).join('')}<circle cx="${cx}" cy="${cy}" r="7" class="ball"/><text x="${cx}" y="${cy - 16}" style="font-size:12px;text-anchor:middle;fill:#5B6961">打ち出し</text></svg>`;
 }
 function prBind() {
   const f = $('pr-fan'); let P = null;
@@ -126,7 +134,14 @@ function prBind() {
   f.addEventListener('pointercancel', () => { P = null; });
   f.addEventListener('pointerup', () => { if (P) { const v = P.v; P = null; prSel('dir', v); } });
 }
-function prSel(k, v) { if (PR.sel[k] === v) delete PR.sel[k]; else PR.sel[k] = v; prRun(); }
+// 3つそろったら自動で記録（設定で止められる）。取り消して直している間は、記録のボタンを押すまで待つ
+function prAuto() { return PLAN.auto !== 0; }
+function prSel(k, v) {
+  if (PR.lock || PR.lock2 || !PR.cur) return; const nd = prNeed(PR.cur.s.blocks[PR.cur.i].kind), full = () => nd.every(x => PR.sel[x] !== undefined && PR.sel[x] !== ''), was = full();
+  if (PR.sel[k] === v) delete PR.sel[k]; else PR.sel[k] = v; prRun();
+  if (prAuto() && !PR.hold && !was && full()) { PR.lock2 = true; setTimeout(() => { PR.lock2 = false; if (full()) prRecord(); }, 160); }
+}
+function prAutoSet() { PLAN.auto = prAuto() ? 0 : 1; planSave(); prPause(); }
 function prRecord() {
   const c = PR.cur; if (!c || PR.lock) return; const b = c.s.blocks[c.i], q = PR.sel, nd = prNeed(b.kind);
   if (!nd.every(k => q[k] !== undefined && q[k] !== '')) return;
@@ -134,7 +149,7 @@ function prRecord() {
   b.shots.push(s);
   if (!prDraft()) { b.shots.pop(); prRun(); gToast('保存できませんでした。押した内容は残しています'); return; }
   PR.lock = true; setTimeout(() => { PR.lock = false; }, 350);
-  PR.sel = {}; prRun();
+  PR.hold = false; PR.sel = {}; prRun();
   const r = $('pr-cnt'); r.classList.remove('pop'); void r.offsetWidth; r.classList.add('pop');
   if (b.shots.length === b.n || (b.shots.length > b.n && (b.shots.length - b.n) % 5 === 0)) prReach();
 }
@@ -150,13 +165,14 @@ function prUndo() {
   const b = c.s.blocks[i], s = b.shots.pop(), oi = c.i; c.i = i;
   if (!prDraft()) { b.shots.push(s); c.i = oi; return; }
   PR.sel = {}; prNeed(b.kind).forEach(k => { if (s[k] !== undefined && s[k] !== null) PR.sel[k] = s[k]; }); if (s.memo) PR.sel.memo = s.memo; if (s.mov) PR.sel.mov = 1;
-  prRun(); gToast('直前の1球を取り消しました。直して記録できます');
+  PR.hold = true; prRun(); gToast('直前の1球を取り消しました。直して記録できます');
 }
 function prMemo() { uiSheet(`<h3>この球のメモ</h3><input type="text" id="pm" maxlength="60" value="${stEsc(PR.sel.memo || '')}" placeholder="例　力んだ"><button class="btn btn-p" onclick="PR.sel.memo=$('pm').value.trim();uiClose();prRun()">決める</button>`); setTimeout(() => $('pm') && $('pm').focus(), 80); }
 function prPause() {
   const c = PR.cur, n = prCount(c.s);
   uiSheet(`<h3>${n}球を記録しています</h3><div class="pdesc">ここまでの記録は残っています。閉じても、練習の画面から続けられます。</div>
     <div class="ctit">ブロックを移る</div>${c.s.blocks.map((b, i) => `<button class="ui-line${i === c.i ? ' on' : ''}" onclick="PR.cur.i=${i};PR.sel={};prDraft();uiClose();prRun()"><b>${mvEsc(b.club)}</b><span>${mvEsc(b.theme)}</span><em>${b.shots.length}/${b.n}</em></button>`).join('')}
+    <button class="ui-line" style="margin-top:10px" onclick="prAutoSet()"><b>自動で記録</b><span>3つそろったら、そのまま次の球へ</span><em>${prAuto() ? 'する' : 'しない'}</em></button>
     <button class="btn btn-p" style="margin-top:12px" onclick="uiClose();prFinish()">終わって振り返る</button>
     <button class="btn btn-g" style="margin-top:8px" onclick="uiClose();go('s-practice')">いったん離れる</button>
     <button class="btn btn-g" style="margin-top:8px" onclick="uiClose()">練習に戻る</button>`);
