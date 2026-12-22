@@ -8748,8 +8748,9 @@ function prAuto() { return PLAN.auto !== 0; }
 function prSel(k, v) {
   if (PR.lock || PR.lock2 || !PR.cur) return; const nd = prNeed(PR.cur.s.blocks[PR.cur.i].kind), full = () => nd.every(x => PR.sel[x] !== undefined && PR.sel[x] !== ''), was = full();
   if (PR.sel[k] === v) delete PR.sel[k]; else PR.sel[k] = v; prRun();
-  if (prAuto() && !PR.hold && !was && full()) { PR.lock2 = true; setTimeout(() => { PR.lock2 = false; if (full()) prRecord(); }, 160); }
+  if (prAuto() && !PR.hold && !was && full()) { PR.lock2 = true; PR.tm = setTimeout(() => { PR.lock2 = false; if (full() && !PR.hold) prRecord(); }, 160); }
 }
+function prStop() { clearTimeout(PR.tm); if (PR.lock2) { PR.lock2 = false; PR.hold = true; } }   // 記録の直前に取り消し・中断・ホームへの移動をしたら、自動では記録しない（ボタンは押せる）
 function prAutoSet() { PLAN.auto = prAuto() ? 0 : 1; planSave(); prPause(); }
 function prRecord() {
   const c = PR.cur; if (!c || PR.lock) return; const b = c.s.blocks[c.i], q = PR.sel, nd = prNeed(b.kind);
@@ -8770,14 +8771,16 @@ function prReach() {
 }
 function prNext() { const c = PR.cur; if (c.i < c.s.blocks.length - 1) { c.i++; PR.sel = {}; prDraft(); prRun(); } }
 function prUndo() {
+  if (PR.lock2) { prStop(); prRun(); gToast('まだ記録していません。直してから「記録」を押してください'); return; }
   const c = PR.cur; let i = c.i; while (i >= 0 && !c.s.blocks[i].shots.length) i--; if (i < 0) return;
   const b = c.s.blocks[i], s = b.shots.pop(), oi = c.i; c.i = i;
   if (!prDraft()) { b.shots.push(s); c.i = oi; return; }
   PR.sel = {}; prNeed(b.kind).forEach(k => { if (s[k] !== undefined && s[k] !== null) PR.sel[k] = s[k]; }); if (s.memo) PR.sel.memo = s.memo; if (s.mov) PR.sel.mov = 1;
   PR.hold = true; prRun(); gToast('直前の1球を取り消しました。直して記録できます');
 }
-function prMemo() { uiSheet(`<h3>この球のメモ</h3><input type="text" id="pm" maxlength="60" value="${stEsc(PR.sel.memo || '')}" placeholder="例　力んだ"><button class="btn btn-p" onclick="PR.sel.memo=$('pm').value.trim();uiClose();prRun()">決める</button>`); setTimeout(() => $('pm') && $('pm').focus(), 80); }
+function prMemo() { prStop(); uiSheet(`<h3>この球のメモ</h3><input type="text" id="pm" maxlength="60" value="${stEsc(PR.sel.memo || '')}" placeholder="例　力んだ"><button class="btn btn-p" onclick="PR.sel.memo=$('pm').value.trim();uiClose();prRun()">決める</button>`); setTimeout(() => $('pm') && $('pm').focus(), 80); }
 function prPause() {
+  prStop();
   const c = PR.cur, n = prCount(c.s);
   uiSheet(`<h3>${n}球を記録しています</h3><div class="pdesc">ここまでの記録は残っています。閉じても、練習の画面から続けられます。</div>
     <div class="ctit">ブロックを移る</div>${c.s.blocks.map((b, i) => `<button class="ui-line${i === c.i ? ' on' : ''}" onclick="PR.cur.i=${i};PR.sel={};prDraft();uiClose();prRun()"><b>${mvEsc(b.club)}</b><span>${mvEsc(b.theme)}</span><em>${b.shots.length}/${b.n}</em></button>`).join('')}
