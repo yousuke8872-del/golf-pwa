@@ -88,9 +88,10 @@ function prStart() {
 }
 function prResume() { PR.sel = {}; go('s-pr-run'); }
 function prCommit() {
-  const s = PR.cur.s; s.blocks = s.blocks.filter(b => b.shots.length); s.end = s.blocks.length ? s.blocks[s.blocks.length - 1].shots.slice(-1)[0].t : s.at;
-  if (s.blocks.length) { const i = PR.sessions.findIndex(x => x.id === s.id); if (i >= 0) PR.sessions[i] = s; else PR.sessions.push(s); if (!prSave()) { if (i < 0) PR.sessions.pop(); return false; } }
-  PR.cur = null; prDraft(); return true;
+  if (ST.prBad || ST.foreign) { stBar(); return false; }
+  const s = Object.assign({}, PR.cur.s, { blocks: PR.cur.s.blocks.filter(b => b.shots.length) }); s.end = s.blocks.length ? s.blocks[s.blocks.length - 1].shots.slice(-1)[0].t : s.at;
+  if (s.blocks.length) { const L = PR.sessions.slice(), i = L.findIndex(x => x.id === s.id); if (i >= 0) L[i] = s; else L.push(s); const old = PR.sessions; PR.sessions = L; if (!prSave()) { PR.sessions = old; return false; } }
+  PR.cur = null; prDraft(); return true;   // 下書きが消し切れなくても、次に開いたときに同じ印の練習があれば続きとして出さない（stLoadExtra）
 }
 
 // ---- 練習中（1画面で1球） ----
@@ -167,7 +168,7 @@ function prRows(s) {
 }
 function prReview() {
   const c = PR.cur, el = $('pr-rv'); if (!c) { go('s-practice'); return; }
-  el.innerHTML = `<div class="sum-top"><b>${prCount(c.s)}</b><span>球を記録しました</span></div>${prRows(c.s)}<div class="ctit" style="margin-top:14px">気づいたこと</div><textarea id="rv-m" rows="2" placeholder="例　右足に残ると右へ出る">${stEsc(c.s.memo)}</textarea><div class="ctit">次に試すこと</div><textarea id="rv-n" rows="2">${stEsc(c.s.next)}</textarea>
+  el.innerHTML = `<div class="sum-top"><b>${prCount(c.s)}</b><span>球を記録しました</span></div>${prRows(c.s)}<div class="ctit" style="margin-top:14px">気づいたこと</div><textarea id="rv-m" rows="2" oninput="PR.cur.s.memo=this.value" onchange="prDraft()" placeholder="例　右足に残ると右へ出る">${stEsc(c.s.memo)}</textarea><div class="ctit">次に試すこと</div><textarea id="rv-n" rows="2" oninput="PR.cur.s.next=this.value" onchange="prDraft()">${stEsc(c.s.next)}</textarea>
     <button class="btn btn-o" onclick="prDone()">保存して終わる</button><button class="btn btn-g" style="margin-top:8px" onclick="go('s-pr-run')">練習に戻る</button>`;
 }
 function prDone() { const s = PR.cur.s; s.memo = $('rv-m').value.trim(); s.next = $('rv-n').value.trim(); if (!prCommit()) return; bkSnap('練習の終わり'); PRM = null; go('s-practice'); gToast('練習を保存しました'); }

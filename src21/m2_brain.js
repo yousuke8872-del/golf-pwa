@@ -20,7 +20,7 @@ function exNext(h, s, n, p) { if (!n) return 0; const v = exRem(h, n, s), b = ex
 const ymd = r => _normDate(r && r.date || '');
 var EX = { c: null, reset() { this.c = null; } };
 function exInterp(x, X, Y) { if (x <= X[0]) return Y[0]; for (let i = 1; i < X.length; i++) if (x <= X[i]) return Y[i - 1] + (Y[i] - Y[i - 1]) * (x - X[i - 1]) / (X[i] - X[i - 1]); const n = X.length - 1; return Y[n] + (Y[n] - Y[n - 1]) / (X[n] - X[n - 1]) * (x - X[n]) * .7; }
-function exGood(h) { const r = h && h.result; if (!r || !r.score) return false; const sh = mvShotsOf(h); return sh.length > 0 && (parseInt(r.on) || 0) === sh.length; }
+function exGood(h) { const r = h && h.result; if (!r || !r.score) return false; const sh = mvShotsOf(h); return sh.length > 0 && (parseInt(r.on) || 0) === sh.length && sh.length + (parseInt(r.putt) || 0) + sh.reduce((a, s) => a + ((s.penalty && s.penalty.strokes) || 0), 0) === (parseInt(r.score) || 0); }   // 打・罰・パットの合計がスコアと合わないホールは、計算に使わない
 function exGet() {
   if (EX.c) return EX.c;
   const bad = cupBadShots(), rec = [], putts = [];
@@ -133,7 +133,7 @@ function cdCalc(st) {
   let rem = st.rem, ax = null, fea = null, haz = [], grn = null;
   if (S && o0) {
     grn = shGreen(r, h, S, null); ax = axOf(o0, grn.c); const far = st.pos && ax.L > (h.dist || 550) + 120;   // コースから離れた所にいるときは、位置を使わない
-    if (far && !(st.tee && S.t)) return cdCalc(Object.assign({}, st, { pos: null })); if (far) ax = axOf(S.t, grn.c); if (st.pos && !far) rem = Math.max(1, Math.round(ax.L));
+    if (far && !(st.tee && S.t)) return cdCalc(Object.assign({}, st, { pos: null })); if (far) ax = axOf(S.t, grn.c); if (st.pos && !far && !(st.tee && h.dist)) rem = Math.max(1, Math.round(ax.L));
     const cv = a => a.map(f => f.R.map(ax.uv)); fea = { fw: cv(S.fairway), wa: cv(S.water), bk: cv(S.bunker) };
     [['池', fea.wa], ['バンカー', fea.bk]].forEach(([n, A]) => A.forEach(R => {
       const a = Math.min(...R.map(p => p.u)), b = Math.max(...R.map(p => p.u)), v0 = Math.min(...R.map(p => p.v)), v1 = Math.max(...R.map(p => p.v));

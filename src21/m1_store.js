@@ -43,18 +43,33 @@ function stPut(key, raw) {
     return true;
   } catch (e) { ST.failing = /quota/i.test((e && (e.name + e.message)) || '') ? '保存の空きがありません' : 'iPhoneの保存の場所に書けません'; stBar(); return false; }
 }
+// いくつかの場所へまとめて書く。全部書けて同じ物が読めたときだけ 'ok'。だめなら全部を元に戻し、戻ったかも確かめる（'back'＝元のまま、'broken'＝戻しきれない）
+function stPutAll(pairs, old) {
+  const wr = (k, v) => { if (v === null || v === undefined) localStorage.removeItem(k); else localStorage.setItem(k, v); };
+  const eq = L => L.every(([k, v]) => { try { return localStorage.getItem(k) === (v === undefined ? null : v); } catch (e) { return false; } });
+  try { pairs.forEach(([k, v]) => wr(k, v)); if (eq(pairs)) return 'ok'; } catch (e) {}
+  // 空きが足りないときのため、先に短くなるものから戻す
+  for (let n = 0; n < 2 && !eq(old); n++) { old.slice().sort((a, b) => (a[1] || '').length - (b[1] || '').length).forEach(([k, v]) => { try { wr(k, v); } catch (e) {} }); }
+  return eq(old) ? 'back' : 'broken';
+}
+function stRawAll() { return [KEY, K_PR, K_PRD, K_PLAN].map(k => [k, localStorage.getItem(k)]); }   // 読めなければ例外（呼ぶ側で始めない）
+function stGet(k) { try { return localStorage.getItem(k); } catch (e) { ST.bad = ST.bad || { key: k, err: '保存の場所を開けません', raw: null }; return null; } }
 function stLoadExtra() {
-  const p = stParse(localStorage.getItem(K_PR), v => v && Array.isArray(v.sessions));
+  const p = stParse(stGet(K_PR), v => v && Array.isArray(v.sessions));
   if (p.err) ST.prBad = p.err; else if (p.v) PR.sessions = p.v.sessions;
-  const d = stParse(localStorage.getItem(K_PRD), v => v && v.s && Array.isArray(v.s.blocks));
-  if (d.v) PR.cur = d.v; else if (d.err) ST.prBad = '途中の練習：' + d.err;
-  const g = stParse(localStorage.getItem(K_PLAN), v => v && typeof v === 'object' && v.holes);
+  const d = stParse(stGet(K_PRD), v => v && v.s && Array.isArray(v.s.blocks));
+  if (d.v) {
+    // 確定した練習の下書きが消し切れずに残っていたら、続きとして出さない
+    const f = PR.sessions.find(s => s.id && s.id === d.v.s.id), n = s => s.blocks.reduce((a, b) => a + (b.shots || []).length, 0);
+    if (f && n(f) >= n(d.v.s)) { try { localStorage.removeItem(K_PRD); } catch (e) {} } else PR.cur = d.v;
+  } else if (d.err) ST.prBad = '途中の練習：' + d.err;
+  const g = stParse(stGet(K_PLAN), v => v && typeof v === 'object' && v.holes);
   if (g.v) PLAN = Object.assign(PLAN, g.v); else if (g.err) ST.planBad = g.err;
 }
 function prSave() { if (ST.prBad || ST.foreign) { stBar(); return false; } return stPut(K_PR, JSON.stringify({ v: 1, sessions: PR.sessions })); }
 function prDraft() {
   if (ST.prBad || ST.foreign) { stBar(); return false; }
-  if (!PR.cur) { try { localStorage.removeItem(K_PRD); } catch (e) {} return true; }
+  if (!PR.cur) { try { localStorage.removeItem(K_PRD); return localStorage.getItem(K_PRD) === null; } catch (e) { return false; } }
   PR.cur.at = new Date().toISOString();
   return stPut(K_PRD, JSON.stringify(PR.cur));
 }
@@ -109,21 +124,23 @@ function stRawOut() {
 async function bkBack(id) {
   const o = (await bkList()).find(x => x.id === id); if (!o) return;
   const n = bkCount(o);
-  if (n.r < 0 || n.p < 0) { gToast('この控えも読めません。別の控えを選んでください'); return; }
+  const sick = stParse(o.main, v => v && typeof v === 'object').err || stParse(o.pr, v => v && Array.isArray(v.sessions)).err || stParse(o.prd, v => v && v.s && Array.isArray(v.s.blocks)).err || stParse(o.plan, v => v && v.holes).err;
+  if (n.r < 0 || n.p < 0 || sick) { gToast('この控えも読めません。別の控えを選んでください'); return; }
   if (ST.bad && !ST.rawOut) { gToast('先に「元の記録をそのまま書き出す」を押してください'); return; }
   if (!confirm(`${new Date(o.id).toLocaleString('ja-JP')} の控えに戻します。\nラウンド${n.r}件・練習${n.p}件になります。\n今の状態も控えに残します。よろしいですか？`)) return;
   if (!ST.bad && !(await bkSnap('控えに戻す前'))) { if (!confirm('今の状態の控えを取れませんでした。それでも戻しますか？')) return; }
-  const old = [KEY, K_PR, K_PRD, K_PLAN].map(k => [k, localStorage.getItem(k)]);
-  try {
-    [[KEY, o.main], [K_PR, o.pr], [K_PRD, o.prd], [K_PLAN, o.plan]].forEach(([k, v]) => { if (v === null || v === undefined) localStorage.removeItem(k); else localStorage.setItem(k, v); });
-    location.reload();
-  } catch (e) { old.forEach(([k, v]) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (x) {} }); alert('戻せませんでした。元の状態のままです。'); }
+  let old; try { old = stRawAll(); } catch (e) { alert('今の記録を読めないので、戻すのを止めました。'); return; }
+  const was = ST.foreign; ST.foreign = true;   // 開き直すまでの間に、今の画面の古い記録で上書きしない
+  const z = stPutAll([[KEY, o.main], [K_PR, o.pr], [K_PRD, o.prd], [K_PLAN, o.plan]], old);
+  if (z === 'ok') { location.reload(); return; }
+  if (z === 'back') { ST.foreign = was; alert('戻せませんでした。元の状態のままです。'); return; }
+  stBroken(old);
 }
 
 // 書き出し（1つのファイルに全部）
 function tsName() { const n = new Date(), p = x => String(x).padStart(2, '0'); return `${n.getFullYear()}${p(n.getMonth() + 1)}${p(n.getDate())}-${p(n.getHours())}${p(n.getMinutes())}`; }
 function dlText(name, txt) {
-  try { const u = URL.createObjectURL(new Blob([txt], { type: 'application/json' })), a = document.createElement('a'); a.href = u; a.download = name; a.style.display = 'none'; document.body.appendChild(a); a.click(); setTimeout(() => { a.remove(); URL.revokeObjectURL(u); }, 1500); return true; }
+  try { const u = URL.createObjectURL(new Blob([txt], { type: 'application/json' })), a = document.createElement('a'); a.href = u; a.download = name; a.style.display = 'none'; document.body.appendChild(a); a.click(); setTimeout(() => { a.remove(); URL.revokeObjectURL(u); }, 60000); return true; }
   catch (e) { alert('書き出せませんでした：' + e.message); return false; }
 }
 async function bkPack() {
@@ -179,13 +196,20 @@ processImport = function (text) {
     ${o.settings && o.rounds.length && !o.pack ? '<button class="btn btn-g" style="margin-top:8px" onclick="impGo(true)">今の記録を全部このファイルに入れ替える</button>' : ''}
     <button class="btn btn-g" style="margin-top:8px" onclick="uiClose()">やめる</button>`);
 };
+function stBroken(old) {   // 元にも戻しきれないとき。画面を閉じる前に、変える前の記録を書き出してもらう
+  ST.foreign = true; const o = { format: 'golf-raw-rescue', at: new Date().toISOString(), version: APP_VERSION, raw: {} }; old.forEach(([k, v]) => { o.raw[k] = v; }); ST.oldRaw = JSON.stringify(o);
+  uiSheet(`<h3>記録を元に戻しきれませんでした</h3><div class="pdesc">iPhoneの保存の空きが足りない可能性があります。この画面を閉じる前に、変える前の記録を書き出してください。そのファイルをClaudeに渡せば直せます。</div><button class="btn btn-p" onclick="dlText('golf-rescue-'+tsName()+'.json',ST.oldRaw)">変える前の記録を書き出す</button><button class="btn btn-g" style="margin-top:8px" onclick="stRescue()">自動の控えを見る</button>`);
+}
 async function impGo(all) {
-  const o = IMP; if (!o) return;
+  const o = IMP; if (!o || IMP.busy) return;
   if (all && !confirm(`今のラウンド${D.rounds.length}件・練習${PR.sessions.length}件を、ファイルのラウンド${o.rounds.length}件・練習${o.sessions.length}件に入れ替えます。\n今の状態は自動の控えに残します。よろしいですか？`)) return;
+  o.busy = true;   // 続けて2回押しても、1回だけ足す
   const snap = await bkSnap(all ? '入れ替えの前' : '読み込みの前');
-  if (all && !snap && D.rounds.length) { alert('今の状態の控えを取れなかったので、入れ替えを止めました。先に書き出してください。'); return; }
-  const keep = { r: D.rounds, s: D.settings, t: D.trash, p: PR.sessions, c: PR.cur, g: PLAN, raw: [KEY, K_PR, K_PRD, K_PLAN].map(k => [k, localStorage.getItem(k)]) };
-  let ok = false;
+  if (all && !snap && D.rounds.length) { o.busy = false; alert('今の状態の控えを取れなかったので、入れ替えを止めました。先に書き出してください。'); return; }
+  if (ST.bad || ST.foreign || ST.prBad || ST.planBad) { o.busy = false; stBar(); uiClose(); gToast('保存を止めているため、読み込めません'); return; }
+  let old; try { old = stRawAll(); } catch (e) { o.busy = false; alert('今の記録を読めないので、読み込みを止めました。'); return; }
+  const keep = { r: D.rounds, s: D.settings, t: D.trash, p: PR.sessions, c: PR.cur, g: PLAN };
+  let z = 'back';
   try {
     if (all) { D.rounds = o.rounds.slice(); if (o.settings) D.settings = Object.assign({}, D.settings, o.settings); if (o.trash) D.trash = o.trash; PR.sessions = o.sessions.slice(); if (o.plan) PLAN = Object.assign({ v: 1, holes: {}, goal: 95, balls: 60 }, o.plan); if (o.draft) PR.cur = o.draft; }
     else {
@@ -193,18 +217,21 @@ async function impGo(all) {
       if (o.plan) PLAN = Object.assign({}, PLAN, { holes: Object.assign({}, o.plan.holes, PLAN.holes) });
       if (o.settings && !keep.r.length && Array.isArray(o.settings.clubs)) D.settings = Object.assign({}, D.settings, { clubs: o.settings.clubs });
     }
-    PR.sessions.sort((a, b) => String(a.at).localeCompare(String(b.at)));
+    PR.sessions = PR.sessions.slice().sort((a, b) => String(a.at).localeCompare(String(b.at)));
     purgeTrash(); D.ri = -1; D.hi = 0; D.editing = null;
-    ok = sv() && prSave() && planSave() && prDraft();
-  } catch (e) { ok = false; console.error(e); }
-  if (!ok) {
+    normalizeScores();
+    const main = JSON.stringify({ rounds: D.rounds, settings: D.settings, trash: D.trash });
+    z = stPutAll([[KEY, main], [K_PR, JSON.stringify({ v: 1, sessions: PR.sessions })], [K_PRD, PR.cur ? JSON.stringify(PR.cur) : null], [K_PLAN, JSON.stringify(PLAN)]], old);
+    if (z === 'ok') ST.lastRaw = main;
+  } catch (e) { console.error(e); }
+  if (z !== 'ok') {
     D.rounds = keep.r; D.settings = keep.s; D.trash = keep.t; PR.sessions = keep.p; PR.cur = keep.c; PLAN = keep.g;
-    keep.raw.forEach(([k, v]) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} });
+IMP = null; if (z === 'broken') { stBroken(old); return; }
     uiClose(); alert('読み込めなかったので、元の状態に戻しました。'); return;
   }
   let sh = 0; for (const c of o.shapes) { try { await mvIdbPut(c); sh++; } catch (e) {} }
   await shLoad(true); EX.reset(); IMP = null;
-  uiSheet(`<h3>読み込みました</h3><div class="pdesc">ラウンド ${D.rounds.length}件、練習 ${PR.sessions.length}件になりました。${o.shapes.length ? (sh === o.shapes.length ? '<br>コースの形も入りました。' : '<br>コースの形は入れられませんでした。') : ''}</div><button class="btn btn-p" onclick="uiClose();back('s-home')">ホームへ</button>`);
+  uiSheet(`<h3>読み込みました</h3><div class="pdesc">ラウンド ${D.rounds.length}件、練習 ${PR.sessions.length}件になりました。${o.shapes.length ? (sh === o.shapes.length ? '<br>コースの形も入りました。' : '<br>コースの形は' + o.shapes.length + '件のうち' + sh + '件だけ入りました。もう一度読み込むと、足りない分が入ります。') : ''}</div><button class="btn btn-p" onclick="uiClose();back('s-home')">ホームへ</button>`);
 }
 processAppendImport = function (text) { _closeOverlay('append-overlay'); processImport(text); return false; };
 
@@ -216,10 +243,15 @@ function uiSheet(html) {
 function uiClose() { const ov = $('ui-ov'); if (ov) { ov.classList.remove('show'); ov.innerHTML = ''; } }
 
 // 新しい版（Service Worker）
-function swApply() { const w = ST.reg && ST.reg.waiting; try { sessionStorage.setItem('sw-go', '1'); } catch (e) {} if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage('use-new'); setTimeout(() => location.reload(), 400); }
+function swApply() {   // 切り替えが済んだ知らせを待ってから開き直す（来なければ4秒で開き直し、次に裏で確かめる）
+  const c = navigator.serviceWorker && navigator.serviceWorker.controller; if (!c) { location.reload(); return; }
+  ST.swGo = true; c.postMessage('use-new'); setTimeout(() => location.reload(), 4000);
+}
 function swStart() {
   if (!('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) return;
-  navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.type === 'new-version') { ST.update = true; stBar(); } });
-  navigator.serviceWorker.register('./sw.js', { scope: './' }).then(r => { ST.reg = r; }).catch(() => {});
+  navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.type === 'new-version') { ST.update = true; stBar(); } if (e.data && e.data.type === 'switched' && ST.swGo) location.reload(); });
+  let last = 0; const ask = () => { const c = navigator.serviceWorker.controller; if (c && Date.now() - last > 6e5) { last = Date.now(); c.postMessage('check'); } };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) ask(); });
+  navigator.serviceWorker.register('./sw.js', { scope: './' }).then(r => { ST.reg = r; return navigator.serviceWorker.ready; }).then(() => ask()).catch(() => {});
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 }

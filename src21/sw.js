@@ -17,7 +17,9 @@ async function check() {
   } catch (e) {}
 }
 async function useNew() { const r = await (await caches.open(NEXT)).match(PAGE); if (r) { await (await caches.open(NOW)).put(PAGE, r); await caches.delete(NEXT); } }
-self.addEventListener('message', e => { if (e.data === 'use-new') e.waitUntil(useNew()); });
+self.addEventListener('message', e => {
+  if (e.data === 'check') e.waitUntil(check());   // 開いた直後と、アプリに戻ったときに画面から頼まれる
+  if (e.data === 'use-new') e.waitUntil(useNew().catch(() => {}).then(() => { if (e.source) e.source.postMessage({ type: 'switched' }); })); });
 self.addEventListener('fetch', e => {
   const q = e.request, u = new URL(q.url); if (q.method !== 'GET') return;
   if (q.mode === 'navigate' && u.origin === self.location.origin) {
