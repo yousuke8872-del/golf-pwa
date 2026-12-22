@@ -1,0 +1,18 @@
+<div id="s-home" class="screen active tabscr">
+  <div class="top"><h1>ゴルフ</h1><button class="top-b" onclick="go('s-settings')" aria-label="設定"><svg class="ic" viewBox="0 0 24 24"><path d="M10.3 3h3.4l.5 2.6 1.9 1.1 2.5-.9 1.7 2.9-2 1.7v2.2l2 1.7-1.7 2.9-2.5-.9-1.9 1.1-.5 2.6h-3.4l-.5-2.6-1.9-1.1-2.5.9-1.7-2.9 2-1.7v-2.2l-2-1.7 1.7-2.9 2.5.9 1.9-1.1z"/><circle cx="12" cy="11.5" r="2.8"/></svg></button></div>
+  <div class="body-nb scr" id="home"></div>
+</div>
+<div id="s-rounds" class="screen tabscr"><div class="top"><h1>ラウンド</h1></div><div class="body-nb scr" id="rounds"></div></div>
+<div id="s-practice" class="screen tabscr"><div class="top"><h1>練習</h1></div><div class="body-nb scr" id="pr-home"></div></div>
+<div id="s-analysis" class="screen tabscr"><div class="top"><h1>分析</h1></div><div class="body-nb scr" id="an"></div></div>
+<div id="s-plan" class="screen"><div class="hdr"><button class="back-btn" onclick="back('s-rounds')">← 戻る</button><h1>ホール攻略</h1></div><div class="body-nb scr" id="plan"></div></div>
+<div id="s-pr-view" class="screen"><div class="hdr"><button class="back-btn" onclick="back('s-practice')">← 戻る</button><h1 id="pv-ttl">練習</h1></div><div class="body-nb scr" id="pv"></div></div>
+<div id="s-pr-review" class="screen"><div class="hdr"><button class="back-btn" onclick="back('s-pr-run')">← 戻る</button><h1>振り返り</h1></div><div class="body-nb scr" id="pr-rv"></div></div>
+<div id="s-pr-run" class="screen">
+  <div class="pr-top"><button class="pr-x" onclick="prPause()">中断</button><div id="pr-ttl"></div><div id="pr-cnt"></div></div>
+  <div class="pr-bar"><i id="pr-bar"></i></div>
+  <div id="pr-sub"></div>
+  <div id="pr-fan"></div>
+  <div id="pr-in"></div>
+  <div class="pr-ft"><div class="pr-tg"><button id="pr-undo" onclick="prUndo()">直前を取り消す</button><button id="pr-memo" onclick="prMemo()">メモ</button><button id="pr-mov" onclick="PR.sel.mov=PR.sel.mov?0:1;prRun()">動画あり</button></div><div id="pr-now"></div><button id="pr-rec" onclick="prRecord()">記録</button></div>
+</div>
